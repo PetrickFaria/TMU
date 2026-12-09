@@ -3,6 +3,7 @@ package io.github.petrickfaria.tmu;
 import io.github.petrickfaria.tmu.client.ClientPackets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -14,27 +15,52 @@ import net.minecraftforge.network.PacketDistributor;
 import net.minecraftforge.network.simple.SimpleChannel;
 
 public final class Packets {
-    private static final String VERSION = "1";
+    private static final String VERSION = "2";
     private static final SimpleChannel CHANNEL =
             NetworkRegistry.newSimpleChannel(Tmu.id("main"), () -> VERSION, VERSION::equals, VERSION::equals);
 
     private Packets() {}
 
+    public enum Action { OPEN_CATALOG, BACK, SELECT, ORDER }
     public record Entry(ResourceLocation id, long cost) {}
-    record Order(int menuId, ResourceLocation item, int button) {}
-    public record Snapshot(int menuId, long balance, List<Entry> catalog) {
+    record Request(int menuId, UUID session, long sequence, Action action, ResourceLocation item, int quantity) {
+        static Request read(FriendlyByteBuf buffer) {
+            int menuId = buffer.readVarInt();
+            UUID session = buffer.readUUID();
+            long sequence = buffer.readVarLong();
+            Action action = buffer.readEnum(Action.class);
+            ResourceLocation item = action == Action.SELECT || action == Action.ORDER ? buffer.readResourceLocation() : null;
+            int quantity = action == Action.ORDER ? buffer.readUnsignedByte() : 0;
+            return new Request(menuId, session, sequence, action, item, quantity);
+        }
+        void write(FriendlyByteBuf buffer) {
+            buffer.writeVarInt(menuId);
+            buffer.writeUUID(session);
+            buffer.writeVarLong(sequence);
+            buffer.writeEnum(action);
+            if (action == Action.SELECT || action == Action.ORDER) buffer.writeResourceLocation(item);
+            if (action == Action.ORDER) buffer.writeByte(quantity);
+        }
+    }
+
+    public record Snapshot(int menuId, UUID session, long balance, ResourceLocation selected, List<Entry> catalog) {
         static Snapshot read(FriendlyByteBuf buffer) {
             int menuId = buffer.readVarInt();
+            UUID session = buffer.readUUID();
             long balance = buffer.readVarLong();
+            ResourceLocation selected = buffer.readBoolean() ? buffer.readResourceLocation() : null;
             int count = buffer.readVarInt();
             if (count < 0 || count > 65536) throw new IllegalArgumentException("Invalid TMU catalog length");
             var entries = new ArrayList<Entry>(count);
             for (int i = 0; i < count; i++) entries.add(new Entry(buffer.readResourceLocation(), buffer.readVarLong()));
-            return new Snapshot(menuId, balance, List.copyOf(entries));
+            return new Snapshot(menuId, session, balance, selected, List.copyOf(entries));
         }
         void write(FriendlyByteBuf buffer) {
             buffer.writeVarInt(menuId);
+            buffer.writeUUID(session);
             buffer.writeVarLong(balance);
+            buffer.writeBoolean(selected != null);
+            if (selected != null) buffer.writeResourceLocation(selected);
             buffer.writeVarInt(catalog.size());
             for (Entry entry : catalog) {
                 buffer.writeResourceLocation(entry.id());
@@ -44,16 +70,12 @@ public final class Packets {
     }
 
     static void register() {
-        CHANNEL.messageBuilder(Order.class, 0, NetworkDirection.PLAY_TO_SERVER)
-                .encoder((request, buf) -> {
-                    buf.writeVarInt(request.menuId());
-                    buf.writeResourceLocation(request.item());
-                    buf.writeByte(request.button());
-                }).decoder(buf -> new Order(buf.readVarInt(), buf.readResourceLocation(), buf.readUnsignedByte()))
+        CHANNEL.messageBuilder(Request.class, 0, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(Request::write).decoder(Request::read)
                 .consumerMainThread((request, context) -> {
                     ServerPlayer sender = context.get().getSender();
-                    if (sender != null && sender.containerMenu instanceof TmuMenu menu && menu.containerId == request.menuId()) {
-                        menu.produce(request.item(), request.button(), sender);
+                    if (sender != null && sender.containerMenu instanceof TmuMenu menu && menu.handle(request, sender)) {
+                        menu.broadcastChanges();
                     }
                 }).add();
         CHANNEL.messageBuilder(Snapshot.class, 1, NetworkDirection.PLAY_TO_CLIENT)
@@ -66,7 +88,5 @@ public final class Packets {
         CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), snapshot);
     }
 
-    public static void order(int menuId, ResourceLocation item, int index) {
-        CHANNEL.sendToServer(new Order(menuId, item, index));
-    }
+    static void request(Request request) { CHANNEL.sendToServer(request); }
 }

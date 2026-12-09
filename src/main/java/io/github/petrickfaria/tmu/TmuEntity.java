@@ -25,6 +25,7 @@ public final class TmuEntity extends BlockEntity implements MenuProvider {
     static final int OUTPUTS = 5;
     private long balance;
     private long revision;
+    private ResourceLocation selected;
     private final LinkedHashSet<ResourceLocation> discoveries = new LinkedHashSet<>();
     private final SimpleContainer output = new SimpleContainer(OUTPUTS) {
         @Override public void setChanged() { TmuEntity.this.setChanged(); }
@@ -35,6 +36,24 @@ public final class TmuEntity extends BlockEntity implements MenuProvider {
     long balance() { return balance; }
     long revision() { return revision; }
     List<ResourceLocation> discoveries() { return List.copyOf(discoveries); }
+    ResourceLocation selection() {
+        if (selected != null && !available(selected)) {
+            selected = null;
+            changed();
+        }
+        return selected;
+    }
+    boolean select(ResourceLocation item) {
+        if (!active() || !available(item)) return false;
+        if (!item.equals(selected)) {
+            selected = item;
+            changed();
+        }
+        return true;
+    }
+    private boolean available(ResourceLocation item) {
+        return item != null && discoveries.contains(item) && Prices.price(item) > 0;
+    }
     SimpleContainer output() { return output; }
     boolean hasContents() { return balance != 0 || !discoveries.isEmpty() || !output.isEmpty(); }
     boolean active() {
@@ -96,6 +115,7 @@ public final class TmuEntity extends BlockEntity implements MenuProvider {
         ListTag found = new ListTag();
         discoveries.forEach(id -> found.add(StringTag.valueOf(id.toString())));
         tag.put("Discoveries", found);
+        if (selected != null) tag.putString("Selection", selected.toString());
         NonNullList<ItemStack> stacks = NonNullList.withSize(OUTPUTS, ItemStack.EMPTY);
         for (int i = 0; i < OUTPUTS; i++) stacks.set(i, output.getItem(i));
         ContainerHelper.saveAllItems(tag, stacks);
@@ -110,6 +130,7 @@ public final class TmuEntity extends BlockEntity implements MenuProvider {
             if (id != null) discoveries.add(id);
         }
         NonNullList<ItemStack> stacks = NonNullList.withSize(OUTPUTS, ItemStack.EMPTY);
+        selected = tag.contains("Selection", Tag.TAG_STRING) ? ResourceLocation.tryParse(tag.getString("Selection")) : null;
         ContainerHelper.loadAllItems(tag, stacks);
         for (int i = 0; i < OUTPUTS; i++) output.setItem(i, stacks.get(i));
         revision++;

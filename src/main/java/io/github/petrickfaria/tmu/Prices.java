@@ -24,6 +24,7 @@ import net.minecraft.world.item.crafting.StonecutterRecipe;
 import net.minecraftforge.registries.ForgeRegistries;
 
 public final class Prices {
+    public static final int UNITS_PER_TMU = 16;
     public static final String GENERATED = "tmu_generated";
     private static Map<ResourceLocation, Long> prices = Map.of();
     private static int revision;
@@ -132,6 +133,6 @@ public final class Prices {
     public static String format(long units, Locale locale) {
         var format = java.text.NumberFormat.getNumberInstance(locale);
         format.setMaximumFractionDigits(4);
-        return format.format(BigDecimal.valueOf(units).divide(BigDecimal.valueOf(16)));
+        return format.format(BigDecimal.valueOf(units).divide(BigDecimal.valueOf(UNITS_PER_TMU)));
     }
 }

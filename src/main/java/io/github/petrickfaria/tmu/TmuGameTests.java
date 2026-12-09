@@ -72,6 +72,86 @@ public final class TmuGameTests {
     }
 
     @GameTest(template = "empty")
+    public static void catalogNavigationAndSharedBalance(GameTestHelper test) {
+        var machine = machine(test);
+        machine.deposit(new ItemStack(Items.DIRT));
+        machine.deposit(new ItemStack(Tmu.FRAGMENTITE.get()));
+        var first = nearbyPlayer(test, machine);
+        var second = nearbyPlayer(test, machine);
+        var main = (TmuMenu) machine.createMenu(17, first.getInventory(), first);
+        var other = (TmuMenu) machine.createMenu(17, second.getInventory(), second);
+        var held = new ItemStack(Items.BARRIER, 3);
+        main.setCarried(held);
+
+        check(!submit(main, first, 1, Packets.Action.ORDER, DIRT, 5), "Order without confirmed selection");
+        check(submit(main, first, 2, Packets.Action.OPEN_CATALOG, null, 0), "Catalog did not open");
+        check(!main.getSlot(0).isActive() && !main.getSlot(5).isActive() && main.getSlot(6).isActive(),
+                "Catalog must hide only machine slots");
+        check(main.getCarried() == held && main.getCarried().getCount() == 3, "Navigation changed carried stack");
+        first.getInventory().setItem(9, new ItemStack(Items.DIRT, 8));
+        main.clicked(TmuMenu.PLAYER_START, 0, ClickType.QUICK_MOVE, first);
+        check(first.getInventory().getItem(0).getCount() == 8 && machine.balance() == 51 * 16,
+                "Catalog shift-click transmuted instead of moving inventory stack");
+        check(!submit(main, first, 3, Packets.Action.SELECT, Tmu.id("unknown"), 0), "Undiscovered selection accepted");
+        check(machine.selection() == null && main.getSlot(0).isActive(), "Invalid selection modified or trapped the menu");
+        check(submit(main, first, 4, Packets.Action.OPEN_CATALOG, null, 0)
+                && submit(main, first, 5, Packets.Action.SELECT, DIRT, 0), "Confirmed selection failed");
+        check(machine.selection().equals(DIRT) && main.getSlot(0).isActive(), "Confirmation did not return to main screen");
+        check(submit(other, second, 1, Packets.Action.OPEN_CATALOG, null, 0)
+                && submit(other, second, 2, Packets.Action.BACK, null, 0), "Returning from catalog failed");
+        check(machine.selection().equals(DIRT), "Back overwrote persisted selection");
+
+        check(!other.handle(new Packets.Request(17, main.session(), 3, Packets.Action.ORDER, DIRT, 5), second),
+                "Another menu accepted a request with a reused container id");
+        check(!submit(other, second, 3, Packets.Action.ORDER, FRAG, 5), "Forged item order accepted");
+        check(!submit(other, second, 4, Packets.Action.ORDER, DIRT, 255), "Unknown quantity accepted");
+        check(submit(main, first, 6, Packets.Action.ORDER, DIRT, 4), "Quantity order failed");
+        check(!submit(main, first, 6, Packets.Action.ORDER, DIRT, 4), "Replayed request executed twice");
+        check(submit(other, second, 5, Packets.Action.ORDER, DIRT, 5), "Maximum order failed");
+        check(!submit(main, first, 7, Packets.Action.ORDER, DIRT, 5), "Two menus spent the same balance");
+        check(machine.output().getItem(0).getCount() == 51 && machine.balance() == 0, "Shared transaction was not atomic");
+        check(main.getCarried() == held, "Orders changed cursor inventory");
+        test.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void balanceCycleAndPacketRoundTrip(GameTestHelper test) {
+        int[] values = {0, 250, 500, 750, 999, 1000, 1001, 1250, 1850, 2000, 2500};
+        float[] expected = {0, .25f, .5f, .75f, .999f, 1, .001f, .25f, .85f, 1, .5f};
+        for (int i = 0; i < values.length; i++) {
+            check(Math.abs(BalanceCycle.fill(values[i] * 16L) - expected[i]) < .00001f, "Wrong balance cycle fill");
+        }
+        check(BalanceCycle.index(16000) == 0 && BalanceCycle.index(16001) == 1, "Exact thousand must finish its cycle");
+        check(BalanceCycle.fill(Long.MAX_VALUE) > 0 && BalanceCycle.fill(Long.MAX_VALUE) <= 1,
+                "Large balance overflow");
+        var id = java.util.UUID.randomUUID();
+        var snapshot = new Packets.Snapshot(4, id, Long.MAX_VALUE, DIRT, List.of(new Packets.Entry(DIRT, 16)));
+        var request = new Packets.Request(4, id, 3, Packets.Action.ORDER, DIRT, 5);
+        var buffer = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+        try {
+            snapshot.write(buffer);
+            check(snapshot.equals(Packets.Snapshot.read(buffer)), "Snapshot lost balance, selection or catalog");
+            request.write(buffer);
+            check(request.equals(Packets.Request.read(buffer)), "Request lost session, selection or amount");
+        } finally {
+            buffer.release();
+        }
+        test.succeed();
+    }
+
+    private static net.minecraft.world.entity.player.Player nearbyPlayer(GameTestHelper test, TmuEntity entity) {
+        var player = test.makeMockPlayer();
+        var pos = entity.getBlockPos();
+        player.setPos(pos.getX() + .5, pos.getY(), pos.getZ() + .5);
+        return player;
+    }
+
+    private static boolean submit(TmuMenu menu, net.minecraft.world.entity.player.Player player, long sequence,
+                                  Packets.Action action, ResourceLocation item, int quantity) {
+        return menu.handle(new Packets.Request(menu.containerId, menu.session(), sequence, action, item, quantity), player);
+    }
+
+    @GameTest(template = "empty")
     public static void outputCapacityAndPenalty(GameTestHelper test) {
         TmuEntity entity = machine(test);
         check(entity.produce(DIRT, 5) == 0, "Undiscovered item minted");
@@ -112,11 +192,13 @@ public final class TmuGameTests {
         entity.deposit(new ItemStack(Items.DIRT, 21));
         entity.deposit(new ItemStack(Tmu.FRAGMENTITE.get(), 5));
         entity.produce(FRAG, 0);
+        check(entity.select(FRAG), "Cannot set selection for persistence test");
         long balance = entity.balance();
         var before = entity.saveWithFullMetadata();
         var loaded = net.minecraft.world.level.block.entity.BlockEntity.loadStatic(entity.getBlockPos(), entity.getBlockState(), before);
         check(loaded instanceof TmuEntity restored && restored.balance() == balance
                 && restored.discoveries().equals(List.of(DIRT, FRAG))
+                && FRAG.equals(restored.selection())
                 && Prices.generated(restored.output().getItem(0)), "NBT round trip failed");
 
         var drops = Block.getDrops(entity.getBlockState(), test.getLevel(), entity.getBlockPos(), entity);
@@ -128,6 +210,7 @@ public final class TmuGameTests {
         check(net.minecraft.world.item.BlockItem.updateCustomBlockEntityTag(test.getLevel(), player, placed.getBlockPos(), drops.get(0)),
                 "Block item could not restore stored data");
         check(placed.balance() == balance && placed.discoveries().equals(List.of(DIRT, FRAG))
+                && FRAG.equals(placed.selection())
                 && placed.output().getItem(0).is(Tmu.FRAGMENTITE.get()), "Block item lost state");
         test.succeed();
     }
@@ -179,6 +262,9 @@ public final class TmuGameTests {
             check(low.get(0).id().equals(List.of(Tmu.id("emerald"), DIRT, FRAG).get(sort))
                     && low.get(0).equals(high.get(2)), "Catalog sort or direction incorrect");
         }
+        var ties = List.of(new Packets.Entry(FRAG, 16), new Packets.Entry(DIRT, 16));
+        check(Catalog.view(ties, "", 1, false, locale, entry -> names.get(entry.id())).equals(ties),
+                "Changing direction disturbed equal-cost discovery order");
         var matching = Catalog.view(entries, "ambar", 0, true, locale, entry -> names.get(entry.id()));
         check(matching.size() == 1 && matching.get(0).id().equals(Tmu.id("emerald")), "Translated search failed");
         test.succeed();

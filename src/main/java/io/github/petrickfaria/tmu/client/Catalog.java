@@ -1,34 +1,50 @@
 package io.github.petrickfaria.tmu.client;
 
+import io.github.petrickfaria.tmu.Packets;
 import java.text.Collator;
 import java.text.Normalizer;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Function;
-import io.github.petrickfaria.tmu.Packets;
+import java.util.regex.Pattern;
 
 public final class Catalog {
+    private static final Pattern ACCENTS = Pattern.compile("\\p{M}");
+
     private Catalog() {}
+
+    private record NamedEntry(Packets.Entry entry, String name) {}
 
     public static List<Packets.Entry> view(List<Packets.Entry> entries, String search,
                                            int sort, boolean ascending, Locale locale,
                                            Function<Packets.Entry, String> name) {
-        var needle = normalized(search, locale);
-        var matching = entries.stream().filter(entry -> normalized(name.apply(entry), locale).contains(needle));
+        String needle = normalized(search, locale);
+        var matching = new ArrayList<NamedEntry>();
+        for (var entry : entries) {
+            String label = name.apply(entry);
+            if (needle.isEmpty() || normalized(label, locale).contains(needle)) {
+                matching.add(new NamedEntry(entry, label));
+            }
+        }
         if (sort == 0) {
             var collator = Collator.getInstance(locale);
             collator.setStrength(Collator.PRIMARY);
-            matching = matching.sorted(Comparator.comparing(name, collator).thenComparing(Packets.Entry::id));
+            Comparator<NamedEntry> order = Comparator.comparing(NamedEntry::name, collator);
+            matching.sort(ascending ? order : order.reversed());
         } else if (sort == 1) {
-            matching = matching.sorted(Comparator.comparingLong(Packets.Entry::cost).thenComparing(Packets.Entry::id));
+            Comparator<NamedEntry> order = Comparator.comparingLong(item -> item.entry().cost());
+            matching.sort(ascending ? order : order.reversed());
+        } else if (!ascending) {
+            Collections.reverse(matching);
         }
-        var result = new java.util.ArrayList<>(matching.toList());
-        if (!ascending) java.util.Collections.reverse(result);
-        return List.copyOf(result);
+        return matching.stream().map(NamedEntry::entry).toList();
     }
 
     private static String normalized(String input, Locale locale) {
-        return Normalizer.normalize(input, Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase(locale).strip();
+        String decomposed = Normalizer.normalize(input, Normalizer.Form.NFD);
+        return ACCENTS.matcher(decomposed).replaceAll("").toLowerCase(locale).strip();
     }
 }

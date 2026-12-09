@@ -23,6 +23,11 @@
                   "op": "replace"
                 },
                 {
+                  "source": "Selection",
+                  "target": "BlockEntityTag.Selection",
+                  "op": "replace"
+                },
+                {
                   "source": "Items",
                   "target": "BlockEntityTag.Items",
                   "op": "replace"
