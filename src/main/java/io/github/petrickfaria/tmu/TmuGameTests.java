@@ -1,0 +1,210 @@
+package io.github.petrickfaria.tmu;
+
+import io.github.petrickfaria.tmu.client.Catalog;
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Locale;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.item.trading.MerchantOffer;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
+import net.minecraftforge.event.RegisterGameTestsEvent;
+import net.minecraftforge.gametest.GameTestHolder;
+import net.minecraftforge.gametest.PrefixGameTestTemplate;
+
+@GameTestHolder(Tmu.ID)
+@PrefixGameTestTemplate(false)
+public final class TmuGameTests {
+    private static final BlockPos POS = new BlockPos(1, 1, 1);
+    private static final ResourceLocation DIRT = new ResourceLocation("minecraft", "dirt");
+    private static final ResourceLocation FRAG = Tmu.id("fragmentite");
+
+    private TmuGameTests() {}
+
+    static void register(RegisterGameTestsEvent event) {
+        event.register(TmuGameTests.class);
+    }
+
+    @GameTest(template = "empty")
+    public static void registrationAndShape(GameTestHelper test) {
+        var entity = machine(test);
+        check(entity.getType() == Tmu.ENTITY.get(), "Wrong block entity type");
+        check(new ItemStack(Tmu.FRAGMENTITE.get()).getMaxStackSize() == 64, "Fragmentite stack size");
+        check(entity.getBlockState().getCollisionShape(test.getLevel(), entity.getBlockPos()).bounds().maxY == .75,
+                "Base height must be 12/16");
+        check(!entity.getCapability(ForgeCapabilities.ITEM_HANDLER).isPresent(), "Hopper handler exposed");
+        test.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void menuAndDeposit(GameTestHelper test) {
+        var entity = machine(test);
+        var player = test.makeMockPlayer();
+        player.setPos(entity.getBlockPos().getX() + .5, entity.getBlockPos().getY(), entity.getBlockPos().getZ() + .5);
+        var menu = (TmuMenu) entity.createMenu(1, player.getInventory(), player);
+        var second = (TmuMenu) entity.createMenu(2, player.getInventory(), player);
+        check(menu.slots.size() == 42 && menu.stillValid(player), "Menu failed to bind its six TMU and 36 player slots");
+        menu.setCarried(new ItemStack(Tmu.FRAGMENTITE.get(), 2));
+        menu.clicked(0, 0, ClickType.PICKUP, player);
+        check(menu.getSlot(0).getItem().isEmpty() && menu.getCarried().isEmpty()
+                && entity.balance() == 100 * 16, "Direct deposit failed");
+        player.getInventory().setItem(9, new ItemStack(Items.DIRT, 32));
+        menu.clicked(TmuMenu.PLAYER_START, 0, ClickType.QUICK_MOVE, player);
+        player.getInventory().setItem(0, new ItemStack(Items.DIRT, 8));
+        second.clicked(TmuMenu.PLAYER_START + 27, 0, ClickType.QUICK_MOVE, player);
+        menu.clicked(TmuMenu.PLAYER_START + 27, 0, ClickType.QUICK_MOVE, player);
+        check(entity.balance() == 140 * 16 && entity.discoveries().equals(List.of(FRAG, DIRT)), "Shift or discovery failed");
+        player.getInventory().setItem(9, new ItemStack(Items.BARRIER, 1));
+        menu.clicked(TmuMenu.PLAYER_START, 0, ClickType.QUICK_MOVE, player);
+        check(player.getInventory().getItem(9).is(Items.BARRIER) && entity.balance() == 140 * 16, "Invalid item was consumed");
+        test.setBlock(POS, Blocks.AIR);
+        check(!menu.stillValid(player) && !second.stillValid(player), "Removed machine still accessible");
+        test.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void outputCapacityAndPenalty(GameTestHelper test) {
+        TmuEntity entity = machine(test);
+        check(entity.produce(DIRT, 5) == 0, "Undiscovered item minted");
+        entity.deposit(new ItemStack(Items.DIRT));
+        ItemStack fragments = new ItemStack(Tmu.FRAGMENTITE.get(), 20);
+        entity.deposit(fragments);
+        check(entity.produce(DIRT, 5) == 320 && entity.balance() == 681 * 16, "All or total cost incorrect");
+        for (int i = 0; i < 5; i++) check(entity.output().getItem(i).getCount() == 64, "Incomplete output");
+        check(entity.produce(FRAG, 0) == 0 && entity.balance() == 681 * 16, "Full output consumed balance");
+        var returned = entity.output().removeItem(0, 1);
+        check(Prices.generated(returned) && entity.deposit(returned) && entity.balance() == 681 * 16 + 12, "75% return failed");
+        check(entity.produce(DIRT, 4) == 1 && entity.output().getItem(0).getCount() == 64, "Compatible stack wasn't filled");
+        test.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void nonStackableAndQuantities(GameTestHelper test) {
+        TmuEntity entity = machine(test);
+        entity.deposit(new ItemStack(Items.SADDLE));
+        entity.deposit(new ItemStack(Tmu.FRAGMENTITE.get(), 64));
+        entity.deposit(new ItemStack(Items.DIAMOND, 12));
+        check(entity.produce(new ResourceLocation("minecraft", "saddle"), 5) == 5, "Non-stackable limit");
+        for (int i = 0; i < 5; i++) {
+            check(entity.output().getItem(i).getCount() == 1, "Non-stackable stack larger than one");
+            entity.output().removeItemNoUpdate(i);
+        }
+        for (int button = 0; button < 5; button++) {
+            check(entity.produce(FRAG, button) == TmuMenu.QUANTITIES[button], "Incorrect button quantity");
+        }
+        check(entity.output().getItem(0).getCount() == 64 && entity.output().getItem(1).getCount() == 27,
+                "Existing compatible stack must be filled first");
+        test.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void persistenceAndBlockDrop(GameTestHelper test) {
+        TmuEntity entity = machine(test);
+        entity.deposit(new ItemStack(Items.DIRT, 21));
+        entity.deposit(new ItemStack(Tmu.FRAGMENTITE.get(), 5));
+        entity.produce(FRAG, 0);
+        long balance = entity.balance();
+        var before = entity.saveWithFullMetadata();
+        var loaded = net.minecraft.world.level.block.entity.BlockEntity.loadStatic(entity.getBlockPos(), entity.getBlockState(), before);
+        check(loaded instanceof TmuEntity restored && restored.balance() == balance
+                && restored.discoveries().equals(List.of(DIRT, FRAG))
+                && Prices.generated(restored.output().getItem(0)), "NBT round trip failed");
+
+        var drops = Block.getDrops(entity.getBlockState(), test.getLevel(), entity.getBlockPos(), entity);
+        check(drops.size() == 1 && drops.get(0).is(Tmu.BLOCK_ITEM.get()), "Expected exactly one stateful block drop");
+        test.setBlock(POS, Blocks.AIR);
+        TmuEntity placed = machine(test);
+        check(placed.balance() == 0 && placed.output().isEmpty(), "New block inherited previous state");
+        var player = test.makeMockPlayer();
+        check(net.minecraft.world.item.BlockItem.updateCustomBlockEntityTag(test.getLevel(), player, placed.getBlockPos(), drops.get(0)),
+                "Block item could not restore stored data");
+        check(placed.balance() == balance && placed.discoveries().equals(List.of(DIRT, FRAG))
+                && placed.output().getItem(0).is(Tmu.FRAGMENTITE.get()), "Block item lost state");
+        test.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void antiLaundering(GameTestHelper test) {
+        var recipes = test.getLevel().getRecipeManager();
+        var log = new ItemStack(Items.OAK_LOG);
+        var recipeInput = new net.minecraft.world.inventory.CraftingContainer(
+                new net.minecraft.world.inventory.AbstractContainerMenu(null, 0) {
+                    @Override public boolean stillValid(net.minecraft.world.entity.player.Player player) { return true; }
+                    @Override public ItemStack quickMoveStack(net.minecraft.world.entity.player.Player player, int slot) {
+                        return ItemStack.EMPTY;
+                    }
+                }, 2, 2);
+        recipeInput.setItem(0, log);
+        check(recipes.getRecipeFor(RecipeType.CRAFTING, recipeInput, test.getLevel()).isPresent(), "Baseline crafting unavailable");
+        log.getOrCreateTag().putBoolean(Prices.GENERATED, true);
+        check(recipes.getRecipeFor(RecipeType.CRAFTING, recipeInput, test.getLevel()).isEmpty(), "Generated log launders into planks");
+
+        var ore = new ItemStack(Items.RAW_IRON);
+        var furnace = new SimpleContainer(ore);
+        check(recipes.getRecipeFor(RecipeType.SMELTING, furnace, test.getLevel(), null).isPresent(), "Baseline smelting unavailable");
+        ore.getOrCreateTag().putBoolean(Prices.GENERATED, true);
+        check(recipes.getRecipeFor(RecipeType.SMELTING, furnace, test.getLevel(), null).isEmpty(), "Cached smelting laundered ore");
+
+        var emerald = new ItemStack(Items.EMERALD);
+        var offer = new MerchantOffer(new ItemStack(Items.EMERALD), new ItemStack(Items.BREAD), 12, 0, .1f);
+        check(offer.satisfiedBy(emerald, ItemStack.EMPTY), "Baseline trade unavailable");
+        emerald.getOrCreateTag().putBoolean(Prices.GENERATED, true);
+        check(!offer.satisfiedBy(emerald, ItemStack.EMPTY), "Generated currency accepted");
+        test.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void priceAndCatalogRules(GameTestHelper test) {
+        int[][] cases = {{1,1},{8,8},{32,30},{64,65},{128,130},{256,255},{1024,1025},{8192,8190}};
+        for (int[] row : cases) check(Prices.quantize(BigDecimal.valueOf(row[0])) == row[1] * 16, "Bad rounding");
+        check(Prices.quantize(new BigDecimal("12.5")) == 15 * 16 && Prices.price(FRAG) == 50 * 16, "Bad tie or fragment price");
+        check(Prices.quantize(new BigDecimal("1.75")) == 28 && Prices.quantize(new BigDecimal("1.3")) == 0,
+                "Fractional recipe prices must be represented exactly or excluded");
+        var entries = List.of(new Packets.Entry(FRAG, 800), new Packets.Entry(DIRT, 16),
+                new Packets.Entry(Tmu.id("emerald"), 480));
+        var names = java.util.Map.of(FRAG, "Fragmentita", DIRT, "Terra", Tmu.id("emerald"), "Âmbar");
+        var locale = Locale.forLanguageTag("pt-BR");
+        for (int sort = 0; sort < 3; sort++) {
+            var low = Catalog.view(entries, "", sort, true, locale, entry -> names.get(entry.id()));
+            var high = Catalog.view(entries, "", sort, false, locale, entry -> names.get(entry.id()));
+            check(low.get(0).id().equals(List.of(Tmu.id("emerald"), DIRT, FRAG).get(sort))
+                    && low.get(0).equals(high.get(2)), "Catalog sort or direction incorrect");
+        }
+        var matching = Catalog.view(entries, "ambar", 0, true, locale, entry -> names.get(entry.id()));
+        check(matching.size() == 1 && matching.get(0).id().equals(Tmu.id("emerald")), "Translated search failed");
+        test.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void economyAudit(GameTestHelper test) throws java.io.IOException {
+        var ids = net.minecraftforge.registries.ForgeRegistries.ITEMS.getKeys().stream()
+                .filter(id -> id.getNamespace().equals("minecraft") || id.getNamespace().equals(Tmu.ID))
+                .sorted().toList();
+        var rows = new java.util.ArrayList<String>();
+        rows.add("item\tvalor_tmu\testado");
+        for (var id : ids) {
+            long price = Prices.price(id);
+            rows.add(id + "\t" + (price > 0 ? Prices.format(price, Locale.ROOT) + "\tcomercializável" : "\tsem preço"));
+        }
+        java.nio.file.Files.write(java.nio.file.Path.of("economia-tmu.tsv"), rows, java.nio.charset.StandardCharsets.UTF_8);
+        test.succeed();
+    }
+
+    private static TmuEntity machine(GameTestHelper test) {
+        test.setBlock(POS, Tmu.TRANSMUTER.get());
+        return (TmuEntity) test.getLevel().getBlockEntity(test.absolutePos(POS));
+    }
+
+    private static void check(boolean condition, String message) {
+        if (!condition) throw new net.minecraft.gametest.framework.GameTestAssertException(message);
+    }
+}

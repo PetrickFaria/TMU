@@ -1,0 +1,17 @@
+{
+  "block.tmu.transmuter": "Transmutador Monetário Universal",
+  "item.tmu.fragmentite": "Fragmentita",
+  "itemGroup.tmu": "Transmutação Universal",
+  "screen.tmu.search": "Pesquisar itens",
+  "screen.tmu.alpha": "Nome",
+  "screen.tmu.cost": "Custo",
+  "screen.tmu.discovery": "Ordem de descoberta",
+  "screen.tmu.asc": "Crescente",
+  "screen.tmu.desc": "Decrescente",
+  "screen.tmu.balance": "Saldo TMU",
+  "screen.tmu.all": "Tudo",
+  "screen.tmu.price": "%s TMU",
+  "screen.tmu.empty": "Nenhum item encontrado",
+  "tooltip.tmu.generated": "Gerado pelo TMU · retorno de 75%",
+  "tooltip.tmu.restricted": "Reservado para o TMU: transformações bloqueadas"
+}

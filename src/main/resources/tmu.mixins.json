@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "minVersion": "0.8.5",
+  "package": "io.github.petrickfaria.tmu.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "refmap": "tmu.refmap.json",
+  "mixins": [
+    "RecipeManagerMixin", "MerchantOfferMixin", "PiglinAiMixin", "DispenserMixin",
+    "BrewingMixin", "FurnaceMixin", "CombineMixin", "GrindstoneMixin", "LoomMixin", "CartographyMixin"
+  ],
+  "injectors": {"defaultRequire": 1}
+}

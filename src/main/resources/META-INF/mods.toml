@@ -1,0 +1,20 @@
+modLoader="javafml"
+loaderVersion="[43,44)"
+license="All Rights Reserved"
+[[mods]]
+modId="tmu"
+version="${file.jarVersion}"
+displayName="Transmutação Universal"
+description='''Transforme itens descobertos em saldo TMU e use-o para reconstruí-los.'''
+[[dependencies.tmu]]
+modId="forge"
+mandatory=true
+versionRange="[43.5.0,43.6)"
+ordering="NONE"
+side="BOTH"
+[[dependencies.tmu]]
+modId="minecraft"
+mandatory=true
+versionRange="[1.19.2]"
+ordering="NONE"
+side="BOTH"

@@ -1,0 +1,122 @@
+package io.github.petrickfaria.tmu;
+
+import java.util.LinkedHashSet;
+import java.util.List;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.ContainerHelper;
+import net.minecraft.world.MenuProvider;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.core.NonNullList;
+import net.minecraftforge.registries.ForgeRegistries;
+
+public final class TmuEntity extends BlockEntity implements MenuProvider {
+    static final int OUTPUTS = 5;
+    private long balance;
+    private long revision;
+    private final LinkedHashSet<ResourceLocation> discoveries = new LinkedHashSet<>();
+    private final SimpleContainer output = new SimpleContainer(OUTPUTS) {
+        @Override public void setChanged() { TmuEntity.this.setChanged(); }
+    };
+
+    public TmuEntity(BlockPos pos, BlockState state) { super(Tmu.ENTITY.get(), pos, state); }
+
+    long balance() { return balance; }
+    long revision() { return revision; }
+    List<ResourceLocation> discoveries() { return List.copyOf(discoveries); }
+    SimpleContainer output() { return output; }
+    boolean hasContents() { return balance != 0 || !discoveries.isEmpty() || !output.isEmpty(); }
+    boolean active() {
+        return level != null && !level.isClientSide && !isRemoved() && level.getBlockEntity(worldPosition) == this;
+    }
+
+    boolean canDeposit(ItemStack stack) {
+        long units = Prices.redemption(stack);
+        return active() && !stack.isEmpty() && units > 0 && stack.getCount() <= (Long.MAX_VALUE - balance) / units;
+    }
+
+    boolean deposit(ItemStack stack) {
+        if (!canDeposit(stack)) return false;
+        balance += Prices.redemption(stack) * stack.getCount();
+        discoveries.add(ForgeRegistries.ITEMS.getKey(stack.getItem()));
+        stack.setCount(0);
+        changed();
+        return true;
+    }
+
+    int produce(ResourceLocation id, int button) {
+        if (!active() || !discoveries.contains(id) || button < 0 || button >= TmuMenu.QUANTITIES.length) return 0;
+        long cost = Prices.price(id);
+        var item = ForgeRegistries.ITEMS.getValue(id);
+        if (cost <= 0 || item == null) return 0;
+        ItemStack exemplar = new ItemStack(item);
+        exemplar.getOrCreateTag().putBoolean(Prices.GENERATED, true);
+        int remaining = (int) Math.min(balance / cost, TmuMenu.QUANTITIES[button]);
+        int fulfilled = 0;
+        for (int pass = 0; pass < 2 && remaining > 0; pass++) {
+            for (int slot = 0; slot < OUTPUTS && remaining > 0; slot++) {
+                ItemStack current = output.getItem(slot);
+                if (pass == 0 ? current.isEmpty() || !ItemStack.isSameItemSameTags(current, exemplar) : !current.isEmpty()) continue;
+                int room = Math.min(exemplar.getMaxStackSize(), output.getMaxStackSize()) - current.getCount();
+                int added = Math.min(room, remaining);
+                if (added <= 0) continue;
+                ItemStack replacement = exemplar.copy();
+                replacement.setCount(current.getCount() + added);
+                output.setItem(slot, replacement);
+                fulfilled += added;
+                remaining -= added;
+            }
+        }
+        if (fulfilled > 0) {
+            balance -= cost * fulfilled;
+            changed();
+        }
+        return fulfilled;
+    }
+
+    private void changed() {
+        revision++;
+        setChanged();
+    }
+
+    @Override protected void saveAdditional(CompoundTag tag) {
+        super.saveAdditional(tag);
+        tag.putLong("Balance", balance);
+        ListTag found = new ListTag();
+        discoveries.forEach(id -> found.add(StringTag.valueOf(id.toString())));
+        tag.put("Discoveries", found);
+        NonNullList<ItemStack> stacks = NonNullList.withSize(OUTPUTS, ItemStack.EMPTY);
+        for (int i = 0; i < OUTPUTS; i++) stacks.set(i, output.getItem(i));
+        ContainerHelper.saveAllItems(tag, stacks);
+    }
+
+    @Override public void load(CompoundTag tag) {
+        super.load(tag);
+        balance = Math.max(0, tag.getLong("Balance"));
+        discoveries.clear();
+        for (Tag value : tag.getList("Discoveries", Tag.TAG_STRING)) {
+            ResourceLocation id = ResourceLocation.tryParse(value.getAsString());
+            if (id != null) discoveries.add(id);
+        }
+        NonNullList<ItemStack> stacks = NonNullList.withSize(OUTPUTS, ItemStack.EMPTY);
+        ContainerHelper.loadAllItems(tag, stacks);
+        for (int i = 0; i < OUTPUTS; i++) output.setItem(i, stacks.get(i));
+        revision++;
+    }
+
+    @Override public Component getDisplayName() { return Component.translatable("block.tmu.transmuter"); }
+    @Override public AbstractContainerMenu createMenu(int id, Inventory inventory, Player player) {
+        return new TmuMenu(id, inventory, worldPosition, this);
+    }
+}

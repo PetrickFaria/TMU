@@ -1,0 +1,17 @@
+{
+  "block.tmu.transmuter": "Universal Monetary Transmuter",
+  "item.tmu.fragmentite": "Fragmentite",
+  "itemGroup.tmu": "Universal Transmutation",
+  "screen.tmu.search": "Search items",
+  "screen.tmu.alpha": "Name",
+  "screen.tmu.cost": "Cost",
+  "screen.tmu.discovery": "Discovery order",
+  "screen.tmu.asc": "Ascending",
+  "screen.tmu.desc": "Descending",
+  "screen.tmu.balance": "TMU Balance",
+  "screen.tmu.all": "All",
+  "screen.tmu.price": "%s TMU",
+  "screen.tmu.empty": "No items found",
+  "tooltip.tmu.generated": "TMU-generated · 75% return",
+  "tooltip.tmu.restricted": "Reserved for TMU: transformations blocked"
+}
