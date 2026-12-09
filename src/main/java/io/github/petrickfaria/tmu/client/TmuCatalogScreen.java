@@ -223,10 +223,10 @@ final class TmuCatalogScreen extends TmuContainerScreen {
             fit(pose, Component.literal(text), x, y + 6, 33, .74f, CREAM, false);
             return;
         }
-        var lines = font.split(name, 49);
+        var lines = font.split(name, 55);
         pose.pushPose();
         pose.translate(x, y + 3, 0);
-        pose.scale(.66f, .66f, 1);
+        pose.scale(.60f, .60f, 1);
         for (int i = 0; i < Math.min(2, lines.size()); i++) {
             font.drawShadow(pose, lines.get(i), 0, i * font.lineHeight, CREAM);
         }

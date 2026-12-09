@@ -1,10 +1,10 @@
 # Transmutação Universal
 
-Mod 1.2.0 para **Minecraft Java 1.19.2**, **Forge 43.5.0** e **Java 17**.
+Mod 1.2.1 para **Minecraft Java 1.19.2**, **Forge 43.5.0** e **Java 17**.
 
 ## Instalação e uso
 
-Coloque `tmu-1.2.0.jar` em `mods/` no cliente e no servidor Forge. O ProjectE é opcional e não é consultado em tempo de execução.
+Coloque `tmu-1.2.1.jar` em `mods/` no cliente e no servidor Forge. O ProjectE é opcional e não é consultado em tempo de execução.
 
 Monte o TMU com quatro blocos de obsidiana, duas barras de ouro, dois pós de redstone e um fragmento de ametista na seguinte configuração.
 
@@ -41,4 +41,4 @@ Use o checkout existente e execute com Java 17.
 ./gradlew runClient
 ```
 
-O JAR reobfuscado fica em `build/libs/tmu-1.2.0.jar`. O workflow do GitHub Actions compila, roda os GameTests e publica o JAR como artefato do commit.
+O JAR reobfuscado fica em `build/libs/tmu-1.2.1.jar`. O workflow do GitHub Actions compila, roda os GameTests e publica o JAR como artefato do commit.
