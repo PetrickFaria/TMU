@@ -1,0 +1,28 @@
+name: Disponibilizar JAR 1.0.0
+on:
+  push:
+    branches: [publish/v1.0.0]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: tmu-c61b6d3475ddb03360f1686b92b8718d727c7329
+          path: release
+          github-token: ${{ github.token }}
+          run-id: 48206586130
+      - name: Publicar binário compilado
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          test -s release/tmu-1.0.0.jar
+          unzip -tq release/tmu-1.0.0.jar
+          gh release create v1.0.0 release/tmu-1.0.0.jar \
+            --target c61b6d3475ddb03360f1686b92b8718d727c7329 \
+            --title 'TMU 1.0.0' \
+            --notes 'Transmutação Universal para Minecraft Java 1.19.2 com Forge 43.5.0 e Java 17.'
