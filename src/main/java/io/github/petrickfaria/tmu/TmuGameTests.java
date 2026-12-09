@@ -332,8 +332,19 @@ public final class TmuGameTests {
         check(lines.size() == 4 && lines.get(0) == original, "Tooltip text was duplicated or replaced");
         var price = (net.minecraft.network.chat.contents.TranslatableContents) lines.get(1).getContents();
         var returned = (net.minecraft.network.chat.contents.TranslatableContents) lines.get(2).getContents();
-        check(price.getArgs()[0].equals("8.190") && returned.getArgs()[0].equals("6.142,5")
+        var value = (net.minecraft.network.chat.Component) price.getArgs()[0];
+        check(price.getKey().equals("tooltip.tmu.value") && lines.get(1).getStyle().getColor().getValue() == 0xE3B9F7
+                && value.getStyle().getColor().getValue() == 0xFFDD69, "Tooltip label and amount lost their separate colors");
+        check(value.getString().equals("8.190") && returned.getArgs()[0].equals("6.142,5")
                 && Prices.redemption(sample) == 98280, "Tooltip diverged from the server or showed a stack total");
+
+        lines.clear();
+        lines.add(original);
+        PriceTooltip.append(lines, new ItemStack(Items.SHIELD), 305 * 16L, locale);
+        check(lines.size() == 2 && lines.get(0) == original
+                && ((net.minecraft.network.chat.Component) ((net.minecraft.network.chat.contents.TranslatableContents)
+                lines.get(1).getContents()).getArgs()[0]).getString().equals("305"),
+                "Non-stackable item did not show its unit value");
 
         var sheet = new Packets.PriceSheet(Prices.table());
         var buffer = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());

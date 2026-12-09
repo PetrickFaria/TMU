@@ -24,7 +24,7 @@
   "screen.tmu.page": "Página %s de %s",
   "screen.tmu.select": "Selecionar",
   "screen.tmu.back": "Voltar",
-  "tooltip.tmu.value": "Valor TMU: %s",
+  "tooltip.tmu.value": "TMU: %s",
   "tooltip.tmu.return": "Valor de retorno: %s TMU",
   "tooltip.tmu.unavailable": "Não transmutável"
 }
