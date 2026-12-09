@@ -27,6 +27,7 @@ public final class TmuEntity extends BlockEntity implements MenuProvider {
     private long revision;
     private ResourceLocation selected;
     private final LinkedHashSet<ResourceLocation> discoveries = new LinkedHashSet<>();
+    private final LinkedHashSet<ResourceLocation> favorites = new LinkedHashSet<>();
     private final SimpleContainer output = new SimpleContainer(OUTPUTS) {
         @Override public void setChanged() { TmuEntity.this.setChanged(); }
     };
@@ -36,6 +37,15 @@ public final class TmuEntity extends BlockEntity implements MenuProvider {
     long balance() { return balance; }
     long revision() { return revision; }
     List<ResourceLocation> discoveries() { return List.copyOf(discoveries); }
+    boolean isFavorite(ResourceLocation item) { return favorites.contains(item); }
+
+    boolean toggleFavorite(ResourceLocation item) {
+        if (!active() || !available(item)) return false;
+        if (!favorites.remove(item)) favorites.add(item);
+        changed();
+        return true;
+    }
+
     ResourceLocation selection() {
         if (selected != null && !available(selected)) {
             selected = null;
@@ -115,6 +125,9 @@ public final class TmuEntity extends BlockEntity implements MenuProvider {
         ListTag found = new ListTag();
         discoveries.forEach(id -> found.add(StringTag.valueOf(id.toString())));
         tag.put("Discoveries", found);
+        ListTag marked = new ListTag();
+        favorites.forEach(id -> marked.add(StringTag.valueOf(id.toString())));
+        tag.put("Favorites", marked);
         if (selected != null) tag.putString("Selection", selected.toString());
         NonNullList<ItemStack> stacks = NonNullList.withSize(OUTPUTS, ItemStack.EMPTY);
         for (int i = 0; i < OUTPUTS; i++) stacks.set(i, output.getItem(i));
@@ -128,6 +141,11 @@ public final class TmuEntity extends BlockEntity implements MenuProvider {
         for (Tag value : tag.getList("Discoveries", Tag.TAG_STRING)) {
             ResourceLocation id = ResourceLocation.tryParse(value.getAsString());
             if (id != null) discoveries.add(id);
+        }
+        favorites.clear();
+        for (Tag value : tag.getList("Favorites", Tag.TAG_STRING)) {
+            ResourceLocation id = ResourceLocation.tryParse(value.getAsString());
+            if (id != null && discoveries.contains(id)) favorites.add(id);
         }
         NonNullList<ItemStack> stacks = NonNullList.withSize(OUTPUTS, ItemStack.EMPTY);
         selected = tag.contains("Selection", Tag.TAG_STRING) ? ResourceLocation.tryParse(tag.getString("Selection")) : null;

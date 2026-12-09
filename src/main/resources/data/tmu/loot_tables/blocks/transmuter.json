@@ -23,6 +23,11 @@
                   "op": "replace"
                 },
                 {
+                  "source": "Favorites",
+                  "target": "BlockEntityTag.Favorites",
+                  "op": "replace"
+                },
+                {
                   "source": "Selection",
                   "target": "BlockEntityTag.Selection",
                   "op": "replace"

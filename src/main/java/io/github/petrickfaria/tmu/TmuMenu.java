@@ -129,6 +129,9 @@ public final class TmuMenu extends AbstractContainerMenu {
                 catalogOpen = false;
                 if (!machine.select(request.item())) return false;
             }
+            case TOGGLE_FAVORITE -> {
+                return catalogOpen && machine.toggleFavorite(request.item());
+            }
             case ORDER -> {
                 if (catalogOpen || request.item() == null || !request.item().equals(machine.selection())) return false;
                 return machine.produce(request.item(), request.quantity()) > 0;
@@ -143,7 +146,8 @@ public final class TmuMenu extends AbstractContainerMenu {
         ResourceLocation selected = machine.selection();
         if (machine.revision() == sentRevision && Prices.revision() == sentPriceRevision) return;
         List<Packets.Entry> catalog = machine.discoveries().stream()
-                .map(id -> new Packets.Entry(id, Prices.price(id))).filter(entry -> entry.cost() > 0).toList();
+                .map(id -> new Packets.Entry(id, Prices.price(id), machine.isFavorite(id)))
+                .filter(entry -> entry.cost() > 0).toList();
         Packets.send(player, new Packets.Snapshot(containerId, session, machine.balance(), selected, catalog));
         sentRevision = machine.revision();
         sentPriceRevision = Prices.revision();
@@ -159,7 +163,8 @@ public final class TmuMenu extends AbstractContainerMenu {
     public boolean request(Packets.Action action, ResourceLocation item, int quantity) {
         if (snapshot == null) return false;
         Packets.request(new Packets.Request(containerId, snapshot.session(), ++lastRequest, action, item, quantity));
-        if (action != Packets.Action.ORDER) catalogOpen = action == Packets.Action.OPEN_CATALOG;
+        if (action == Packets.Action.OPEN_CATALOG) catalogOpen = true;
+        if (action == Packets.Action.SELECT || action == Packets.Action.BACK) catalogOpen = false;
         return true;
     }
 }

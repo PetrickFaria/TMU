@@ -26,5 +26,7 @@
   "screen.tmu.back": "Back",
   "tooltip.tmu.value": "TMU: %s",
   "tooltip.tmu.return": "Redemption value: %s TMU",
-  "tooltip.tmu.unavailable": "Not transmutable"
+  "tooltip.tmu.unavailable": "Not transmutable",
+  "screen.tmu.favorite.add": "Right-click to favorite",
+  "screen.tmu.favorite.remove": "Favorite — Right-click to remove"
 }

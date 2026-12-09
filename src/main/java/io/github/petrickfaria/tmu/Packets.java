@@ -17,21 +17,28 @@ import net.minecraftforge.network.PacketDistributor;
 import net.minecraftforge.network.simple.SimpleChannel;
 
 public final class Packets {
-    private static final String VERSION = "3";
+    private static final String VERSION = "4";
     private static final SimpleChannel CHANNEL =
             NetworkRegistry.newSimpleChannel(Tmu.id("main"), () -> VERSION, VERSION::equals, VERSION::equals);
 
     private Packets() {}
 
-    public enum Action { OPEN_CATALOG, BACK, SELECT, ORDER }
-    public record Entry(ResourceLocation id, long cost) {}
+    public enum Action {
+        OPEN_CATALOG, BACK, SELECT, ORDER, TOGGLE_FAVORITE;
+
+        boolean hasItem() {
+            return this == SELECT || this == ORDER || this == TOGGLE_FAVORITE;
+        }
+    }
+
+    public record Entry(ResourceLocation id, long cost, boolean favorite) {}
     record Request(int menuId, UUID session, long sequence, Action action, ResourceLocation item, int quantity) {
         static Request read(FriendlyByteBuf buffer) {
             int menuId = buffer.readVarInt();
             UUID session = buffer.readUUID();
             long sequence = buffer.readVarLong();
             Action action = buffer.readEnum(Action.class);
-            ResourceLocation item = action == Action.SELECT || action == Action.ORDER ? buffer.readResourceLocation() : null;
+            ResourceLocation item = action.hasItem() ? buffer.readResourceLocation() : null;
             int quantity = action == Action.ORDER ? buffer.readUnsignedByte() : 0;
             return new Request(menuId, session, sequence, action, item, quantity);
         }
@@ -40,7 +47,7 @@ public final class Packets {
             buffer.writeUUID(session);
             buffer.writeVarLong(sequence);
             buffer.writeEnum(action);
-            if (action == Action.SELECT || action == Action.ORDER) buffer.writeResourceLocation(item);
+            if (action.hasItem()) buffer.writeResourceLocation(item);
             if (action == Action.ORDER) buffer.writeByte(quantity);
         }
     }
@@ -54,7 +61,7 @@ public final class Packets {
             int count = buffer.readVarInt();
             if (count < 0 || count > 65536) throw new IllegalArgumentException("Invalid TMU catalog length");
             var entries = new ArrayList<Entry>(count);
-            for (int i = 0; i < count; i++) entries.add(new Entry(buffer.readResourceLocation(), buffer.readVarLong()));
+            for (int i = 0; i < count; i++) entries.add(new Entry(buffer.readResourceLocation(), buffer.readVarLong(), buffer.readBoolean()));
             return new Snapshot(menuId, session, balance, selected, List.copyOf(entries));
         }
         void write(FriendlyByteBuf buffer) {
@@ -67,6 +74,7 @@ public final class Packets {
             for (Entry entry : catalog) {
                 buffer.writeResourceLocation(entry.id());
                 buffer.writeVarLong(entry.cost());
+                buffer.writeBoolean(entry.favorite());
             }
         }
     }

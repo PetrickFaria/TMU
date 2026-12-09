@@ -64,7 +64,7 @@ abstract class TmuContainerScreen extends AbstractContainerScreen<TmuMenu> {
     }
 
     @Override protected void renderLabels(PoseStack pose, int x, int y) {
-        fit(pose, title, 157, 15, 208, 1, CREAM, true);
+        fit(pose, title, imageWidth / 2, 13, imageWidth - 32, 1, CREAM, true);
     }
 
     protected void fit(PoseStack pose, Component text, int x, int y,
@@ -131,14 +131,17 @@ abstract class TmuContainerScreen extends AbstractContainerScreen<TmuMenu> {
                     .9f, active ? CREAM : 0xffa797b1, true);
         }
 
+        protected boolean isFavorite() { return false; }
+
         protected void drawFace(PoseStack pose) {
             int row = !active ? 54 : selected.getAsBoolean() ? 18 : isHoveredOrFocused() || accent ? 36 : 0;
+            if (active && isFavorite()) row = selected.getAsBoolean() ? 90 : 72;
             RenderSystem.setShaderColor(1, 1, 1, 1);
             RenderSystem.setShaderTexture(0, BUTTONS);
             RenderSystem.enableBlend();
-            blit(pose, x, y, 5, height, 0, row, 5, 18, 24, 72);
-            blit(pose, x + 5, y, getWidth() - 10, height, 5, row, 14, 18, 24, 72);
-            blit(pose, x + getWidth() - 5, y, 5, height, 19, row, 5, 18, 24, 72);
+            blit(pose, x, y, 5, height, 0, row, 5, 18, 24, 108);
+            blit(pose, x + 5, y, getWidth() - 10, height, 5, row, 14, 18, 24, 108);
+            blit(pose, x + getWidth() - 5, y, 5, height, 19, row, 5, 18, 24, 108);
             RenderSystem.disableBlend();
         }
 

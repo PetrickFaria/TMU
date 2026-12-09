@@ -26,5 +26,7 @@
   "screen.tmu.back": "Voltar",
   "tooltip.tmu.value": "TMU: %s",
   "tooltip.tmu.return": "Valor de retorno: %s TMU",
-  "tooltip.tmu.unavailable": "Não transmutável"
+  "tooltip.tmu.unavailable": "Não transmutável",
+  "screen.tmu.favorite.add": "Clique direito para favoritar",
+  "screen.tmu.favorite.remove": "Favorito — Clique direito para remover"
 }

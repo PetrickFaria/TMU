@@ -125,7 +125,7 @@ public final class TmuGameTests {
         check(BalanceCycle.fill(Long.MAX_VALUE) > 0 && BalanceCycle.fill(Long.MAX_VALUE) <= 1,
                 "Large balance overflow");
         var id = java.util.UUID.randomUUID();
-        var snapshot = new Packets.Snapshot(4, id, Long.MAX_VALUE, DIRT, List.of(new Packets.Entry(DIRT, 16)));
+        var snapshot = new Packets.Snapshot(4, id, Long.MAX_VALUE, DIRT, List.of(new Packets.Entry(DIRT, 16, true)));
         var request = new Packets.Request(4, id, 3, Packets.Action.ORDER, DIRT, 5);
         var buffer = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
         try {
@@ -193,24 +193,25 @@ public final class TmuGameTests {
         entity.deposit(new ItemStack(Tmu.FRAGMENTITE.get(), 5));
         entity.produce(FRAG, 0);
         check(entity.select(FRAG), "Cannot set selection for persistence test");
+        check(entity.toggleFavorite(DIRT), "Cannot set favorite for persistence test");
         long balance = entity.balance();
         var before = entity.saveWithFullMetadata();
         var loaded = net.minecraft.world.level.block.entity.BlockEntity.loadStatic(entity.getBlockPos(), entity.getBlockState(), before);
         check(loaded instanceof TmuEntity restored && restored.balance() == balance
                 && restored.discoveries().equals(List.of(DIRT, FRAG))
-                && FRAG.equals(restored.selection())
+                && FRAG.equals(restored.selection()) && restored.isFavorite(DIRT) && !restored.isFavorite(FRAG)
                 && Prices.generated(restored.output().getItem(0)), "NBT round trip failed");
 
         var drops = Block.getDrops(entity.getBlockState(), test.getLevel(), entity.getBlockPos(), entity);
         check(drops.size() == 1 && drops.get(0).is(Tmu.BLOCK_ITEM.get()), "Expected exactly one stateful block drop");
         test.setBlock(POS, Blocks.AIR);
         TmuEntity placed = machine(test);
-        check(placed.balance() == 0 && placed.output().isEmpty(), "New block inherited previous state");
+        check(placed.balance() == 0 && placed.output().isEmpty() && !placed.isFavorite(DIRT), "New block inherited previous state");
         var player = test.makeMockPlayer();
         check(net.minecraft.world.item.BlockItem.updateCustomBlockEntityTag(test.getLevel(), player, placed.getBlockPos(), drops.get(0)),
                 "Block item could not restore stored data");
         check(placed.balance() == balance && placed.discoveries().equals(List.of(DIRT, FRAG))
-                && FRAG.equals(placed.selection())
+                && FRAG.equals(placed.selection()) && placed.isFavorite(DIRT)
                 && placed.output().getItem(0).is(Tmu.FRAGMENTITE.get()), "Block item lost state");
         test.succeed();
     }
@@ -252,8 +253,8 @@ public final class TmuGameTests {
         check(Prices.quantize(new BigDecimal("12.5")) == 15 * 16 && Prices.price(FRAG) == 50 * 16, "Bad tie or fragment price");
         check(Prices.quantize(new BigDecimal("1.75")) == 28 && Prices.quantize(new BigDecimal("1.3")) == 0,
                 "Fractional recipe prices must be represented exactly or excluded");
-        var entries = List.of(new Packets.Entry(FRAG, 800), new Packets.Entry(DIRT, 16),
-                new Packets.Entry(Tmu.id("emerald"), 480));
+        var entries = List.of(new Packets.Entry(FRAG, 800, false), new Packets.Entry(DIRT, 16, false),
+                new Packets.Entry(Tmu.id("emerald"), 480, false));
         var names = java.util.Map.of(FRAG, "Fragmentita", DIRT, "Terra", Tmu.id("emerald"), "Âmbar");
         var locale = Locale.forLanguageTag("pt-BR");
         for (int sort = 0; sort < 3; sort++) {
@@ -262,11 +263,60 @@ public final class TmuGameTests {
             check(low.get(0).id().equals(List.of(Tmu.id("emerald"), DIRT, FRAG).get(sort))
                     && low.get(0).equals(high.get(2)), "Catalog sort or direction incorrect");
         }
-        var ties = List.of(new Packets.Entry(FRAG, 16), new Packets.Entry(DIRT, 16));
+        var ties = List.of(new Packets.Entry(FRAG, 16, false), new Packets.Entry(DIRT, 16, false));
         check(Catalog.view(ties, "", 1, false, locale, entry -> names.get(entry.id())).equals(ties),
                 "Changing direction disturbed equal-cost discovery order");
         var matching = Catalog.view(entries, "ambar", 0, true, locale, entry -> names.get(entry.id()));
         check(matching.size() == 1 && matching.get(0).id().equals(Tmu.id("emerald")), "Translated search failed");
+        test.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void favoriteMenuAndOrdering(GameTestHelper test) {
+        var entity = machine(test);
+        var player = nearbyPlayer(test, entity);
+        var menu = (TmuMenu) entity.createMenu(11, player.getInventory(), player);
+        entity.deposit(new ItemStack(Items.DIRT));
+        entity.select(DIRT);
+        long balance = entity.balance();
+
+        check(!submit(menu, player, 1, Packets.Action.TOGGLE_FAVORITE, DIRT, 0),
+                "Favorite accepted outside the catalog");
+        check(submit(menu, player, 2, Packets.Action.OPEN_CATALOG, null, 0), "Cannot open catalog");
+        check(!submit(menu, player, 3, Packets.Action.TOGGLE_FAVORITE, FRAG, 0) && !entity.isFavorite(FRAG),
+                "Undiscovered item could be marked");
+        check(submit(menu, player, 4, Packets.Action.TOGGLE_FAVORITE, DIRT, 0) && entity.isFavorite(DIRT),
+                "A discovered item could not be marked");
+        check(!submit(menu, player, 4, Packets.Action.TOGGLE_FAVORITE, DIRT, 0) && entity.isFavorite(DIRT),
+                "Replayed click changed the favorite twice");
+
+        var second = POS.east(2);
+        test.setBlock(second, Tmu.TRANSMUTER.get());
+        var other = (TmuEntity) test.getLevel().getBlockEntity(test.absolutePos(second));
+        other.deposit(new ItemStack(Items.DIRT));
+        check(!other.isFavorite(DIRT), "Favorite leaked to another machine");
+        check(submit(menu, player, 5, Packets.Action.TOGGLE_FAVORITE, DIRT, 0) && !entity.isFavorite(DIRT),
+                "Second click did not clear the favorite");
+        check(entity.balance() == balance && DIRT.equals(entity.selection()) && entity.output().isEmpty(),
+                "Favorites altered the trade or selected item");
+
+        var apple = new Packets.Entry(new ResourceLocation("minecraft", "apple"), 20, true);
+        var gold = new Packets.Entry(new ResourceLocation("minecraft", "gold_ingot"), 90, false);
+        var dirt = new Packets.Entry(DIRT, 10, false);
+        var iron = new Packets.Entry(new ResourceLocation("minecraft", "iron_ingot"), 30, true);
+        var entries = List.of(gold, dirt, iron, apple);
+        var names = java.util.Map.of(apple.id(), "Maçã", gold.id(), "Barra de ouro", dirt.id(), "Terra", iron.id(), "Barra de ferro");
+        var locale = Locale.forLanguageTag("pt-BR");
+        var ascending = List.of(List.of(iron, apple, gold, dirt), List.of(apple, iron, dirt, gold), List.of(iron, apple, gold, dirt));
+        var descending = List.of(List.of(apple, iron, dirt, gold), List.of(iron, apple, gold, dirt), List.of(apple, iron, dirt, gold));
+        for (int sort = 0; sort < ascending.size(); sort++) {
+            check(Catalog.view(entries, "", sort, true, locale, entry -> names.get(entry.id())).equals(ascending.get(sort)),
+                    "Favorites lost priority or ordering in ascending mode");
+            check(Catalog.view(entries, "", sort, false, locale, entry -> names.get(entry.id())).equals(descending.get(sort)),
+                    "Favorites lost priority or ordering in descending mode");
+        }
+        check(Catalog.view(entries, "barra", 1, false, locale, entry -> names.get(entry.id())).equals(List.of(iron, gold)),
+                "Favorite priority did not survive filtering");
         test.succeed();
     }
 
@@ -333,8 +383,8 @@ public final class TmuGameTests {
         var price = (net.minecraft.network.chat.contents.TranslatableContents) lines.get(1).getContents();
         var returned = (net.minecraft.network.chat.contents.TranslatableContents) lines.get(2).getContents();
         var value = (net.minecraft.network.chat.Component) price.getArgs()[0];
-        check(price.getKey().equals("tooltip.tmu.value") && lines.get(1).getStyle().getColor().getValue() == 0xE3B9F7
-                && value.getStyle().getColor().getValue() == 0xFFDD69, "Tooltip label and amount lost their separate colors");
+        check(price.getKey().equals("tooltip.tmu.value") && lines.get(1).getStyle().getColor().getValue() == 0xD45CFF
+                && value.getStyle().getColor().getValue() == 0xFFE22E, "Tooltip label and amount lost their separate colors");
         check(value.getString().equals("8.190") && returned.getArgs()[0].equals("6.142,5")
                 && Prices.redemption(sample) == 98280, "Tooltip diverged from the server or showed a stack total");
 

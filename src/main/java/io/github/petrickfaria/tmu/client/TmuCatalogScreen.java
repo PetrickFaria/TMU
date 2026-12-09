@@ -5,6 +5,7 @@ import io.github.petrickfaria.tmu.Packets;
 import io.github.petrickfaria.tmu.TmuMenu;
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -29,6 +30,7 @@ final class TmuCatalogScreen extends TmuContainerScreen {
     private int sort;
     private int page;
     private boolean ascending = true;
+    private boolean favoritePressed;
 
     TmuCatalogScreen(TmuMenu menu, Inventory inventory, Component title, TmuScreen main) {
         super(menu, inventory, title, "tmu_catalog");
@@ -77,6 +79,11 @@ final class TmuCatalogScreen extends TmuContainerScreen {
             int x = GRID_X + (i % COLUMNS) * STEP_X, y = GRID_Y + (i / COLUMNS) * STEP_Y;
             cards.add(addRenderableWidget(new PanelButton(x, y, CARD_W, CARD_H, Component.empty(),
                     () -> choose(index), () -> isCandidate(index), false) {
+                @Override protected boolean isFavorite() {
+                    var entry = at(index);
+                    return entry != null && entry.favorite();
+                }
+
                 @Override public void renderButton(PoseStack pose, int mouseX, int mouseY, float tick) {
                     drawFace(pose);
                 }
@@ -164,7 +171,27 @@ final class TmuCatalogScreen extends TmuContainerScreen {
 
     @Override public boolean mouseClicked(double x, double y, int button) {
         if (!search.isMouseOver(x, y)) search.setFocus(false);
+        if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
+            for (int i = 0; i < PAGE_SIZE && at(i) != null; i++) {
+                if (!cards.get(i).isMouseOver(x, y)) continue;
+                var entry = at(i);
+                if (menu.request(Packets.Action.TOGGLE_FAVORITE, entry.id(), 0) && !entry.favorite()) {
+                    page = 0;
+                    updateControls();
+                }
+                favoritePressed = true;
+                return true;
+            }
+        }
         return super.mouseClicked(x, y, button);
+    }
+
+    @Override public boolean mouseReleased(double x, double y, int button) {
+        if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT && favoritePressed) {
+            favoritePressed = false;
+            return true;
+        }
+        return super.mouseReleased(x, y, button);
     }
 
     @Override public boolean mouseScrolled(double x, double y, double amount) {
@@ -239,7 +266,11 @@ final class TmuCatalogScreen extends TmuContainerScreen {
         for (int i = 0; i < PAGE_SIZE && at(i) != null; i++) {
             if (cards.get(i).isMouseOver(x, y)) {
                 var entry = at(i);
-                renderTooltip(pose, stack(entry), x, y);
+                var item = stack(entry);
+                var lines = new ArrayList<>(getTooltipFromItem(item));
+                String hint = entry.favorite() ? "screen.tmu.favorite.remove" : "screen.tmu.favorite.add";
+                lines.add(Component.translatable(hint).withStyle(ChatFormatting.GRAY));
+                renderTooltip(pose, lines, item.getTooltipImage(), x, y, item);
                 return;
             }
         }

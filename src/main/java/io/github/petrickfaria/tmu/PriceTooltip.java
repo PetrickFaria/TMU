@@ -9,8 +9,8 @@ import net.minecraft.network.chat.TextColor;
 import net.minecraft.world.item.ItemStack;
 
 public final class PriceTooltip {
-    private static final TextColor LABEL_COLOR = TextColor.fromRgb(0xE3B9F7);
-    private static final TextColor NUMBER_COLOR = TextColor.fromRgb(0xFFDD69);
+    private static final TextColor LABEL_COLOR = TextColor.fromRgb(0xD45CFF);
+    private static final TextColor NUMBER_COLOR = TextColor.fromRgb(0xFFE22E);
     private static final String VALUE = "tooltip.tmu.value";
     private static final String RETURN = "tooltip.tmu.return";
     private static final String UNAVAILABLE = "tooltip.tmu.unavailable";

@@ -1,10 +1,10 @@
 # Transmutação Universal
 
-Mod 1.2.2 para **Minecraft Java 1.19.2**, **Forge 43.5.0** e **Java 17**.
+Mod 1.3.0 para **Minecraft Java 1.19.2**, **Forge 43.5.0** e **Java 17**.
 
 ## Instalação e uso
 
-Coloque `tmu-1.2.2.jar` em `mods/` no cliente e no servidor Forge. O ProjectE é opcional e não é consultado em tempo de execução.
+Coloque `tmu-1.3.0.jar` em `mods/` no cliente e no servidor Forge. O ProjectE é opcional e não é consultado em tempo de execução.
 
 Monte o TMU com quatro blocos de obsidiana, duas barras de ouro, dois pós de redstone e um fragmento de ametista na seguinte configuração.
 
@@ -14,7 +14,7 @@ redstone   obsidiana   redstone
 obsidiana  obsidiana   obsidiana
 ```
 
-Clique com o botão direito no bloco. Insira uma pilha no slot esquerdo ou use Shift + clique no inventário ou na hotbar para descobrir o item e creditar seu valor. Clique no cartão central para abrir o catálogo. Clique no item desejado e confirme em **Selecionar**. Use **Voltar** para manter a escolha anterior. Na tela principal, escolha 1, 5, 10, 25, 50 ou **Tudo**. A barra dourada completa um ciclo a cada 1.000 TMU e o número mostra seu saldo total. A produção preenche primeiro as pilhas compatíveis nas cinco saídas. O saldo, o catálogo, a seleção confirmada e as saídas seguem no item do bloco ao quebrá-lo. Funis não movem itens diretamente para dentro ou para fora do TMU.
+Clique com o botão direito no bloco. Insira uma pilha no slot esquerdo ou use Shift + clique no inventário ou na hotbar para descobrir o item e creditar seu valor. Clique no cartão central para abrir o catálogo. Clique no item desejado e confirme em **Selecionar**. Use **Voltar** para manter a escolha anterior. Clique com o botão direito no catálogo para favoritar ou desfavoritar um item. Cada TMU guarda seus favoritos, que aparecem primeiro em qualquer ordenação. Na tela principal, escolha 1, 5, 10, 25, 50 ou **Tudo**. A barra dourada completa um ciclo a cada 1.000 TMU e o número mostra seu saldo total. A produção preenche primeiro as pilhas compatíveis nas cinco saídas. O saldo, o catálogo, a seleção confirmada e as saídas seguem no item do bloco ao quebrá-lo. Funis não movem itens diretamente para dentro ou para fora do TMU.
 
 A Fragmentita custa 50 TMU e aparece na aba criativa Transmutação Universal. Ela é um colecionável sem efeitos ou receita própria.
 
@@ -41,4 +41,4 @@ Use o checkout existente e execute com Java 17.
 ./gradlew runClient
 ```
 
-O JAR reobfuscado fica em `build/libs/tmu-1.2.2.jar`. O workflow do GitHub Actions compila, roda os GameTests e publica o JAR como artefato do commit.
+O JAR reobfuscado fica em `build/libs/tmu-1.3.0.jar`. O workflow do GitHub Actions compila, roda os GameTests e publica o JAR como artefato do commit.
