@@ -2,6 +2,8 @@ package io.github.petrickfaria.tmu;
 
 import io.github.petrickfaria.tmu.client.ClientPackets;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.List;
 import java.util.UUID;
 import net.minecraft.network.FriendlyByteBuf;
@@ -15,7 +17,7 @@ import net.minecraftforge.network.PacketDistributor;
 import net.minecraftforge.network.simple.SimpleChannel;
 
 public final class Packets {
-    private static final String VERSION = "2";
+    private static final String VERSION = "3";
     private static final SimpleChannel CHANNEL =
             NetworkRegistry.newSimpleChannel(Tmu.id("main"), () -> VERSION, VERSION::equals, VERSION::equals);
 
@@ -69,6 +71,24 @@ public final class Packets {
         }
     }
 
+    public record PriceSheet(Map<ResourceLocation, Long> prices) {
+        static PriceSheet read(FriendlyByteBuf buffer) {
+            int count = buffer.readVarInt();
+            if (count < 0 || count > 65536) throw new IllegalArgumentException("Invalid TMU price list length");
+            var values = new HashMap<ResourceLocation, Long>();
+            for (int i = 0; i < count; i++) values.put(buffer.readResourceLocation(), buffer.readVarLong());
+            return new PriceSheet(Map.copyOf(values));
+        }
+
+        void write(FriendlyByteBuf buffer) {
+            buffer.writeVarInt(prices.size());
+            prices.forEach((id, units) -> {
+                buffer.writeResourceLocation(id);
+                buffer.writeVarLong(units);
+            });
+        }
+    }
+
     static void register() {
         CHANNEL.messageBuilder(Request.class, 0, NetworkDirection.PLAY_TO_SERVER)
                 .encoder(Request::write).decoder(Request::read)
@@ -82,6 +102,14 @@ public final class Packets {
                 .encoder(Snapshot::write).decoder(Snapshot::read)
                 .consumerMainThread((snapshot, context) ->
                         DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ClientPackets.receive(snapshot))).add();
+        CHANNEL.messageBuilder(PriceSheet.class, 2, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(PriceSheet::write).decoder(PriceSheet::read)
+                .consumerMainThread((sheet, context) ->
+                        DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ClientPackets.receivePrices(sheet))).add();
+    }
+
+    static void sendPrices(ServerPlayer player, PriceSheet sheet) {
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), sheet);
     }
 
     static void send(ServerPlayer player, Snapshot snapshot) {

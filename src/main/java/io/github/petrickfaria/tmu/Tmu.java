@@ -13,13 +13,12 @@ import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.common.extensions.IForgeMenuType;
 import net.minecraftforge.event.server.ServerAboutToStartEvent;
 import net.minecraftforge.event.server.ServerStartingEvent;
-import net.minecraftforge.event.TagsUpdatedEvent;
+import net.minecraftforge.event.OnDatapackSyncEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.registries.RegistryObject;
-import net.minecraftforge.server.ServerLifecycleHooks;
 
 @Mod(Tmu.ID)
 public final class Tmu {
@@ -54,12 +53,18 @@ public final class Tmu {
         bus.addListener(TmuGameTests::register);
         var forge = MinecraftForge.EVENT_BUS;
         forge.addListener((ServerAboutToStartEvent event) -> Prices.reset());
-        forge.addListener((ServerStartingEvent event) -> Prices.load(event.getServer().getRecipeManager()));
-        forge.addListener((TagsUpdatedEvent event) -> {
-            if (event.getUpdateCause() == TagsUpdatedEvent.UpdateCause.SERVER_DATA_LOAD) {
-                var server = ServerLifecycleHooks.getCurrentServer();
-                if (server != null) server.execute(() -> Prices.load(server.getRecipeManager()));
+        forge.addListener((ServerStartingEvent event) -> {
+            var server = event.getServer();
+            Prices.load(server.getRecipeManager(), server.getResourceManager());
+        });
+        forge.addListener((OnDatapackSyncEvent event) -> {
+            if (event.getPlayer() == null) {
+                var server = event.getPlayerList().getServer();
+                Prices.load(server.getRecipeManager(), server.getResourceManager());
             }
+            var sheet = new Packets.PriceSheet(Prices.table());
+            if (event.getPlayer() != null) Packets.sendPrices(event.getPlayer(), sheet);
+            else event.getPlayerList().getPlayers().forEach(player -> Packets.sendPrices(player, sheet));
         });
         Packets.register();
     }

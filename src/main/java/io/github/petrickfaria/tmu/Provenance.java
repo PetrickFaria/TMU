@@ -1,9 +1,6 @@
 package io.github.petrickfaria.tmu;
 
 import net.minecraft.world.Container;
-import net.minecraft.network.chat.Component;
-import net.minecraft.ChatFormatting;
-import net.minecraftforge.event.entity.player.ItemTooltipEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.eventbus.api.Event;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -38,9 +35,4 @@ public final class Provenance {
         if (Prices.generated(event.getItemStack())) event.setCanceled(true);
     }
 
-    @SubscribeEvent public static void tooltip(ItemTooltipEvent event) {
-        if (!Prices.generated(event.getItemStack())) return;
-        event.getToolTip().add(Component.translatable("tooltip.tmu.generated").withStyle(ChatFormatting.GOLD));
-        event.getToolTip().add(Component.translatable("tooltip.tmu.restricted").withStyle(ChatFormatting.GRAY));
-    }
 }

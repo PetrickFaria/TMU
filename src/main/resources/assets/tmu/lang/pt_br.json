@@ -11,7 +11,6 @@
   "screen.tmu.all": "Tudo",
   "screen.tmu.price": "%s TMU",
   "screen.tmu.empty": "Nenhum item encontrado",
-  "tooltip.tmu.generated": "Gerado pelo TMU · retorno de 75%",
   "tooltip.tmu.restricted": "Reservado para o TMU: transformações bloqueadas",
   "screen.tmu.input": "Item de entrada",
   "screen.tmu.output": "Itens gerados",
@@ -24,5 +23,8 @@
   "screen.tmu.preview_empty": "Selecione um item",
   "screen.tmu.page": "Página %s de %s",
   "screen.tmu.select": "Selecionar",
-  "screen.tmu.back": "Voltar"
+  "screen.tmu.back": "Voltar",
+  "tooltip.tmu.value": "Valor TMU: %s",
+  "tooltip.tmu.return": "Valor de retorno: %s TMU",
+  "tooltip.tmu.unavailable": "Não transmutável"
 }

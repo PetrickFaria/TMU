@@ -11,7 +11,6 @@
   "screen.tmu.all": "All",
   "screen.tmu.price": "%s TMU",
   "screen.tmu.empty": "No items found",
-  "tooltip.tmu.generated": "TMU-generated · 75% return",
   "tooltip.tmu.restricted": "Reserved for TMU: transformations blocked",
   "screen.tmu.input": "Input item",
   "screen.tmu.output": "Generated items",
@@ -24,5 +23,8 @@
   "screen.tmu.preview_empty": "Choose an item",
   "screen.tmu.page": "Page %s of %s",
   "screen.tmu.select": "Select",
-  "screen.tmu.back": "Back"
+  "screen.tmu.back": "Back",
+  "tooltip.tmu.value": "TMU Value: %s",
+  "tooltip.tmu.return": "Redemption value: %s TMU",
+  "tooltip.tmu.unavailable": "Not transmutable"
 }

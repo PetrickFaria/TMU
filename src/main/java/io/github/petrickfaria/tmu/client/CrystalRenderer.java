@@ -5,6 +5,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Vector3f;
 import io.github.petrickfaria.tmu.Tmu;
 import io.github.petrickfaria.tmu.TmuEntity;
+import io.github.petrickfaria.tmu.TmuBlock;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -17,6 +18,7 @@ final class CrystalRenderer implements BlockEntityRenderer<TmuEntity> {
     private static final ResourceLocation GLOW = Tmu.id("textures/entity/emission.png");
     private static final ResourceLocation FRONT_GLOW = Tmu.id("textures/entity/front_emission.png");
     private static final ResourceLocation SIDE_GLOW = Tmu.id("textures/entity/side_emission.png");
+    private static final ResourceLocation BACK_GLOW = Tmu.id("textures/entity/back_emission.png");
     private static final float RADIUS = .185f;
     private static final float HALF_HEIGHT = .31f;
 
@@ -32,12 +34,19 @@ final class CrystalRenderer implements BlockEntityRenderer<TmuEntity> {
         vertex(glow, base, .82f, .719f, .82f, 1, 1, 0, 1, 0, LightTexture.FULL_BRIGHT);
         vertex(glow, base, .82f, .719f, .18f, 1, 0, 0, 1, 0, LightTexture.FULL_BRIGHT);
 
+        pose.pushPose();
+        pose.translate(.5, 0, .5);
+        pose.mulPose(Vector3f.YP.rotationDegrees(180 - machine.getBlockState().getValue(TmuBlock.FACING).toYRot()));
+        pose.translate(-.5, 0, -.5);
+        var facing = pose.last();
         var front = buffers.getBuffer(RenderType.entityCutoutNoCull(FRONT_GLOW));
-        sideGlow(front, base, .972f, .027f, .028f, .027f, 0, -1);
+        sideGlow(front, facing, .972f, .027f, .028f, .027f, 0, -1);
+        var back = buffers.getBuffer(RenderType.entityCutoutNoCull(BACK_GLOW));
+        sideGlow(back, facing, .028f, .973f, .972f, .973f, 0, 1);
         var sides = buffers.getBuffer(RenderType.entityCutoutNoCull(SIDE_GLOW));
-        sideGlow(sides, base, .028f, .973f, .972f, .973f, 0, 1);
-        sideGlow(sides, base, .027f, .028f, .027f, .972f, -1, 0);
-        sideGlow(sides, base, .973f, .972f, .973f, .028f, 1, 0);
+        sideGlow(sides, facing, .027f, .028f, .027f, .972f, -1, 0);
+        sideGlow(sides, facing, .973f, .972f, .973f, .028f, 1, 0);
+        pose.popPose();
 
         pose.pushPose();
         pose.translate(.5, 1.2 + Math.sin(time * Math.PI / 30 + phase) * .048, .5);

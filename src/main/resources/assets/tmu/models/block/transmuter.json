@@ -4,6 +4,7 @@
     "base": "tmu:block/base",
     "front": "tmu:block/front",
     "side": "tmu:block/side",
+    "back": "tmu:block/back",
     "top": "tmu:block/top",
     "bottom": "tmu:block/bottom",
     "foot": "tmu:block/foot",
@@ -103,7 +104,7 @@
           ]
         },
         "south": {
-          "texture": "#side",
+          "texture": "#back",
           "uv": [
             0.45,
             6,

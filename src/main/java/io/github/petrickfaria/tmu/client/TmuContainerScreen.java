@@ -65,7 +65,6 @@ abstract class TmuContainerScreen extends AbstractContainerScreen<TmuMenu> {
 
     @Override protected void renderLabels(PoseStack pose, int x, int y) {
         fit(pose, title, 157, 15, 208, 1, CREAM, true);
-        fit(pose, playerInventoryTitle, 26, 151, 100, .8f, CREAM, false);
     }
 
     protected void fit(PoseStack pose, Component text, int x, int y,
@@ -128,7 +127,7 @@ abstract class TmuContainerScreen extends AbstractContainerScreen<TmuMenu> {
 
         @Override public void renderButton(PoseStack pose, int mouseX, int mouseY, float tick) {
             drawFace(pose);
-            fit(pose, getMessage(), x + getWidth() / 2, y + (height - 8) / 2, getWidth() - 7,
+            fit(pose, getMessage(), x + getWidth() / 2, y + Math.round((height - font.lineHeight * .9f) / 2), getWidth() - 7,
                     .9f, active ? CREAM : 0xffa797b1, true);
         }
 

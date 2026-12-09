@@ -59,6 +59,7 @@ public final class TmuScreen extends TmuContainerScreen {
     @Override protected void renderLabels(PoseStack pose, int mouseX, int mouseY) {
         super.renderLabels(pose, mouseX, mouseY);
         balanceBar(pose);
+        fit(pose, playerInventoryTitle, 26, 151, 100, .8f, CREAM, false);
         fit(pose, Component.translatable("screen.tmu.input"), 59, 103, 59, .75f, CREAM, true);
         fit(pose, Component.translatable("screen.tmu.output"), 210, 103, 105, .75f, CREAM, true);
 
@@ -100,11 +101,9 @@ public final class TmuScreen extends TmuContainerScreen {
     }
 
     private void plaque(PoseStack pose) {
-        // Draw above the fill so the amount is legible on both dark and filled segments.
-        fill(pose, 110, 36, 184, 51, 0xff583322);
-        fill(pose, 112, 35, 182, 51, 0xffeeba55);
-        fill(pose, 112, 36, 182, 49, 0xff332139);
-        fill(pose, 114, 37, 180, 49, 0xff211629);
-        fit(pose, price(menu.balance()), 147, 39, 61, 1, GOLD, true);
+        // Leave the bottom four pixels of the XP strip continuous beneath the label.
+        fill(pose, 110, 34, 184, 43, 0xffeeba55);
+        fill(pose, 111, 35, 183, 42, 0xff211629);
+        fit(pose, price(menu.balance()), 147, 35, 69, .82f, GOLD, true);
     }
 }

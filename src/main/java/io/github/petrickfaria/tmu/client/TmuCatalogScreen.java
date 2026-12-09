@@ -200,8 +200,8 @@ final class TmuCatalogScreen extends TmuContainerScreen {
                 var entry = at(i);
                 int x = GRID_X + (i % COLUMNS) * STEP_X, y = GRID_Y + (i / COLUMNS) * STEP_Y;
                 var stack = stack(entry);
-                icon(stack, x + 3, y + 2, 14);
-                cardText(pose, stack.getHoverName(), price(entry.cost()), x + 20, y);
+                icon(stack, x + 4, y + (CARD_H - 14) / 2, 14);
+                cardText(pose, stack.getHoverName(), x + 21, y);
             }
         }
         var entry = current();
@@ -211,25 +211,26 @@ final class TmuCatalogScreen extends TmuContainerScreen {
             fit(pose, stack.getHoverName(), 241, 97, 61, .85f, CREAM, true);
             fit(pose, price(entry.cost()), 241, 106, 61, .75f, GOLD, true);
         } else {
-            fit(pose, Component.translatable("screen.tmu.preview_empty"), 241, 90, 62, .78f, LILAC, true);
+            fit(pose, Component.translatable("screen.tmu.preview_empty"), 241, 104, 63, .82f, LILAC, true);
         }
         fit(pose, Component.translatable("screen.tmu.page", page + 1, totalPages()), 107, 142, 61, .73f, CREAM, true);
     }
 
-    private void cardText(PoseStack pose, Component name, Component price, int x, int y) {
-        if (font.width(name) <= 59 || !name.getString().contains(" ")) {
-            fit(pose, name, x, y + 3, 34, .73f, CREAM, false);
-        } else {
-            var lines = font.split(name, 54);
-            pose.pushPose();
-            pose.translate(x, y + 2, 0);
-            pose.scale(.60f, .60f, 1);
-            for (int i = 0; i < Math.min(2, lines.size()); i++) {
-                font.drawShadow(pose, lines.get(i), 0, i * 8, CREAM);
-            }
-            pose.popPose();
+    private void cardText(PoseStack pose, Component name, int x, int y) {
+        if (font.width(name) <= 52 || !name.getString().contains(" ")) {
+            String text = name.getString();
+            if (font.width(text) > 63) text = font.plainSubstrByWidth(text, 57).stripTrailing() + "…";
+            fit(pose, Component.literal(text), x, y + 6, 33, .74f, CREAM, false);
+            return;
         }
-        fit(pose, price, x, y + 12, 34, .62f, GOLD, false);
+        var lines = font.split(name, 49);
+        pose.pushPose();
+        pose.translate(x, y + 3, 0);
+        pose.scale(.66f, .66f, 1);
+        for (int i = 0; i < Math.min(2, lines.size()); i++) {
+            font.drawShadow(pose, lines.get(i), 0, i * font.lineHeight, CREAM);
+        }
+        pose.popPose();
     }
 
     @Override public void render(PoseStack pose, int x, int y, float delta) {
@@ -238,7 +239,7 @@ final class TmuCatalogScreen extends TmuContainerScreen {
         for (int i = 0; i < PAGE_SIZE && at(i) != null; i++) {
             if (cards.get(i).isMouseOver(x, y)) {
                 var entry = at(i);
-                renderComponentTooltip(pose, List.of(stack(entry).getHoverName(), price(entry.cost())), x, y);
+                renderTooltip(pose, stack(entry), x, y);
                 return;
             }
         }

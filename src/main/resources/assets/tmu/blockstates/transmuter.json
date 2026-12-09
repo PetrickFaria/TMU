@@ -1,7 +1,8 @@
 {
   "variants": {
-    "": {
-      "model": "tmu:block/transmuter"
-    }
+    "facing=north": { "model": "tmu:block/transmuter" },
+    "facing=east": { "model": "tmu:block/transmuter", "y": 90 },
+    "facing=south": { "model": "tmu:block/transmuter", "y": 180 },
+    "facing=west": { "model": "tmu:block/transmuter", "y": 270 }
   }
 }

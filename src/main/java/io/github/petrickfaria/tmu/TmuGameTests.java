@@ -271,15 +271,134 @@ public final class TmuGameTests {
     }
 
     @GameTest(template = "empty")
+    public static void entryPricesAndMetadata(GameTestHelper test) {
+        var entity = machine(test);
+        var player = nearbyPlayer(test, entity);
+        var menu = (TmuMenu) entity.createMenu(1, player.getInventory(), player);
+
+        menu.setCarried(new ItemStack(Items.BUCKET, 2));
+        menu.clicked(0, 0, ClickType.PICKUP, player);
+        check(menu.getCarried().isEmpty() && menu.getSlot(0).getItem().isEmpty() && entity.balance() == 1540 * 16,
+                "Empty buckets were not deposited");
+        player.getInventory().setItem(9, new ItemStack(Items.RAW_IRON, 3));
+        menu.clicked(TmuMenu.PLAYER_START, 0, ClickType.QUICK_MOVE, player);
+        check(player.getInventory().getItem(9).isEmpty() && entity.balance() == (1540 + 765) * 16,
+                "Raw iron was not credited separately");
+        check(entity.deposit(new ItemStack(Items.GRASS_BLOCK)) && entity.balance() == (1540 + 765 + 2) * 16,
+                "Grass was not credited separately");
+
+        var shield = new ItemStack(Items.SHIELD);
+        check(Prices.redemption(shield) == 305 * 16, "Undamaged shield has the wrong price");
+        shield.setDamageValue(shield.getMaxDamage() / 2);
+        long half = Prices.redemption(shield);
+        check(half == 2440 && entity.deposit(shield), "Wear was not reflected in the shield's redemption");
+        var marked = new ItemStack(Items.SHIELD);
+        marked.setDamageValue(marked.getMaxDamage() / 2);
+        marked.getOrCreateTag().putBoolean(Prices.GENERATED, true);
+        check(Prices.redemption(marked) == half * 3 / 4, "Loss of value for wear and provenance did not compose");
+        check(entity.deposit(marked), "Generated shield with normal durability metadata was refused");
+
+        var decorated = new ItemStack(Items.SHIELD);
+        decorated.enchant(net.minecraft.world.item.enchantment.Enchantments.UNBREAKING, 1);
+        player.getInventory().setItem(9, decorated);
+        menu.clicked(TmuMenu.PLAYER_START, 0, ClickType.QUICK_MOVE, player);
+        check(player.getInventory().getItem(9) == decorated, "Enchanted shield was lost");
+        var water = new ItemStack(Items.WATER_BUCKET);
+        menu.setCarried(water);
+        menu.clicked(0, 0, ClickType.PICKUP, player);
+        check(menu.getCarried() == water && Prices.redemption(water, 1600) == 0, "Filled bucket lost its contents");
+        test.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void tooltipAndCustomPrices(GameTestHelper test) {
+        var overrides = com.google.gson.JsonParser.parseString("""
+                {"minecraft:iron_ingot":300,"minecraft:dirt":0,"tmu:fragmentite":999}
+                """).getAsJsonObject();
+        var table = new java.util.HashMap<net.minecraft.world.item.Item, BigDecimal>();
+        Prices.applyOverrides(overrides, table);
+        check(table.get(Items.IRON_INGOT).intValueExact() == 300 && table.get(Items.DIRT).signum() == 0
+                && !table.containsKey(Tmu.FRAGMENTITE.get()), "Custom price or fixed Fragmentite rule failed");
+
+        var lines = new java.util.ArrayList<net.minecraft.network.chat.Component>();
+        var original = net.minecraft.network.chat.Component.literal("Original");
+        lines.add(original);
+        var sample = new ItemStack(Items.DIAMOND, 64);
+        sample.getOrCreateTag().putBoolean(Prices.GENERATED, true);
+        long cost = Prices.price(new ResourceLocation("minecraft", "diamond"));
+        var locale = Locale.forLanguageTag("pt-BR");
+        PriceTooltip.append(lines, sample, cost, locale);
+        PriceTooltip.append(lines, sample, cost, locale);
+        check(lines.size() == 4 && lines.get(0) == original, "Tooltip text was duplicated or replaced");
+        var price = (net.minecraft.network.chat.contents.TranslatableContents) lines.get(1).getContents();
+        var returned = (net.minecraft.network.chat.contents.TranslatableContents) lines.get(2).getContents();
+        check(price.getArgs()[0].equals("8.190") && returned.getArgs()[0].equals("6.142,5")
+                && Prices.redemption(sample) == 98280, "Tooltip diverged from the server or showed a stack total");
+
+        var sheet = new Packets.PriceSheet(Prices.table());
+        var buffer = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+        try {
+            sheet.write(buffer);
+            check(sheet.equals(Packets.PriceSheet.read(buffer)), "Global prices did not round-trip");
+        } finally {
+            buffer.release();
+        }
+        test.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void horizontalFacing(GameTestHelper test) {
+        var entity = machine(test);
+        var pos = entity.getBlockPos();
+        var player = nearbyPlayer(test, entity);
+        var block = Tmu.TRANSMUTER.get();
+        check(block.defaultBlockState().getValue(TmuBlock.FACING) == net.minecraft.core.Direction.NORTH,
+                "Existing blocks must retain the north-facing default");
+        for (var direction : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+            player.setYRot(direction.toYRot());
+            var hit = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(pos),
+                    net.minecraft.core.Direction.UP, pos, false);
+            var context = new net.minecraft.world.item.context.BlockPlaceContext(player,
+                    net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(block), hit);
+            var placed = block.getStateForPlacement(context);
+            check(placed.getValue(TmuBlock.FACING) == direction.getOpposite(), "Front does not face the placing player");
+            check(placed.rotate(net.minecraft.world.level.block.Rotation.CLOCKWISE_90).getValue(TmuBlock.FACING)
+                    == direction.getOpposite().getClockWise(), "Structure rotation lost the front");
+            check(placed.getCollisionShape(test.getLevel(), pos).bounds().maxY == .75, "Facing changed the collision");
+        }
+        test.succeed();
+    }
+
+    @GameTest(template = "empty")
     public static void economyAudit(GameTestHelper test) throws java.io.IOException {
         var ids = net.minecraftforge.registries.ForgeRegistries.ITEMS.getKeys().stream()
                 .filter(id -> id.getNamespace().equals("minecraft") || id.getNamespace().equals(Tmu.ID))
                 .sorted().toList();
+        var entity = machine(test);
         var rows = new java.util.ArrayList<String>();
         rows.add("item\tvalor_tmu\testado");
         for (var id : ids) {
             long price = Prices.price(id);
-            rows.add(id + "\t" + (price > 0 ? Prices.format(price, Locale.ROOT) + "\tcomercializável" : "\tsem preço"));
+            if (price == 0) {
+                rows.add(id + "\t\tsem preço");
+                continue;
+            }
+            var stack = new ItemStack(net.minecraftforge.registries.ForgeRegistries.ITEMS.getValue(id));
+            if (stack.getItem().getCraftingRemainingItem() == Items.BUCKET) {
+                check(!entity.canDeposit(stack), "Priced filled bucket can lose its contents: " + id);
+                rows.add(id + "\t" + Prices.format(price, Locale.ROOT) + "\tbalde com conteúdo");
+            } else if (!stack.serializeNBT().getCompound("ForgeCaps").isEmpty()) {
+                check(!entity.canDeposit(stack), "Priced item can lose its Forge capability data: " + id);
+                rows.add(id + "\t" + Prices.format(price, Locale.ROOT) + "\tdados Forge armazenados");
+            } else if (!Prices.supportedStack(stack)) {
+                check(!entity.canDeposit(stack), "Priced item can lose unaccounted NBT: " + id);
+                rows.add(id + "\t" + Prices.format(price, Locale.ROOT) + "\tNBT especial no item padrão");
+            } else {
+                long before = entity.balance();
+                check(entity.deposit(stack) && stack.isEmpty() && entity.balance() - before == price,
+                        "Priced default item could not be deposited at full value: " + id);
+                rows.add(id + "\t" + Prices.format(price, Locale.ROOT) + "\tcomercializável");
+            }
         }
         java.nio.file.Files.write(java.nio.file.Path.of("economia-tmu.tsv"), rows, java.nio.charset.StandardCharsets.UTF_8);
         test.succeed();
