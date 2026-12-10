@@ -50,39 +50,48 @@ public final class TmuGameTests {
         var entity = machine(test);
         var player = test.makeMockPlayer();
         player.setPos(entity.getBlockPos().getX() + .5, entity.getBlockPos().getY(), entity.getBlockPos().getZ() + .5);
+        var account = entity.openAccount(player);
         var menu = (TmuMenu) entity.createMenu(1, player.getInventory(), player);
         var second = (TmuMenu) entity.createMenu(2, player.getInventory(), player);
         check(menu.slots.size() == 42 && menu.stillValid(player), "Menu failed to bind its six TMU and 36 player slots");
         menu.setCarried(new ItemStack(Tmu.FRAGMENTITE.get(), 2));
         menu.clicked(0, 0, ClickType.PICKUP, player);
         check(menu.getSlot(0).getItem().isEmpty() && menu.getCarried().isEmpty()
-                && entity.balance() == 100 * 16, "Direct deposit failed");
+                && account.balance() == 100 * 16, "Direct deposit failed");
         player.getInventory().setItem(9, new ItemStack(Items.DIRT, 32));
         menu.clicked(TmuMenu.PLAYER_START, 0, ClickType.QUICK_MOVE, player);
         player.getInventory().setItem(0, new ItemStack(Items.DIRT, 8));
         second.clicked(TmuMenu.PLAYER_START + 27, 0, ClickType.QUICK_MOVE, player);
         menu.clicked(TmuMenu.PLAYER_START + 27, 0, ClickType.QUICK_MOVE, player);
-        check(entity.balance() == 140 * 16 && entity.discoveries().equals(List.of(FRAG, DIRT)), "Shift or discovery failed");
+        check(account.balance() == 140 * 16 && account.discoveries().equals(List.of(FRAG, DIRT)), "Shift or discovery failed");
         player.getInventory().setItem(9, new ItemStack(Items.BARRIER, 1));
         menu.clicked(TmuMenu.PLAYER_START, 0, ClickType.QUICK_MOVE, player);
-        check(player.getInventory().getItem(9).is(Items.BARRIER) && entity.balance() == 140 * 16, "Invalid item was consumed");
+        check(player.getInventory().getItem(9).is(Items.BARRIER) && account.balance() == 140 * 16, "Invalid item was consumed");
         test.setBlock(POS, Blocks.AIR);
         check(!menu.stillValid(player) && !second.stillValid(player), "Removed machine still accessible");
         test.succeed();
     }
 
     @GameTest(template = "empty")
-    public static void catalogNavigationAndSharedBalance(GameTestHelper test) {
+    public static void catalogNavigationAndPersonalBalance(GameTestHelper test) {
         var machine = machine(test);
-        machine.deposit(new ItemStack(Items.DIRT));
-        machine.deposit(new ItemStack(Tmu.FRAGMENTITE.get()));
+        var secondPos = POS.east(2);
+        test.setBlock(secondPos, Tmu.TRANSMUTER.get());
+        var terminal = (TmuEntity) test.getLevel().getBlockEntity(test.absolutePos(secondPos));
         var first = nearbyPlayer(test, machine);
         var second = nearbyPlayer(test, machine);
+        var account = machine.openAccount(first);
+        var separate = machine.openAccount(second);
+        account.deposit(new ItemStack(Items.DIRT));
+        account.deposit(new ItemStack(Tmu.FRAGMENTITE.get()));
         var main = (TmuMenu) machine.createMenu(17, first.getInventory(), first);
         var other = (TmuMenu) machine.createMenu(17, second.getInventory(), second);
+        var next = (TmuMenu) terminal.createMenu(17, first.getInventory(), first);
         var held = new ItemStack(Items.BARRIER, 3);
         main.setCarried(held);
 
+        check(account == terminal.openAccount(first) && account != separate && separate.balance() == 0,
+                "Terminal did not bind balances to the player UUID");
         check(!submit(main, first, 1, Packets.Action.ORDER, DIRT, 5), "Order without confirmed selection");
         check(submit(main, first, 2, Packets.Action.OPEN_CATALOG, null, 0), "Catalog did not open");
         check(!main.getSlot(0).isActive() && !main.getSlot(5).isActive() && main.getSlot(6).isActive(),
@@ -90,26 +99,29 @@ public final class TmuGameTests {
         check(main.getCarried() == held && main.getCarried().getCount() == 3, "Navigation changed carried stack");
         first.getInventory().setItem(9, new ItemStack(Items.DIRT, 8));
         main.clicked(TmuMenu.PLAYER_START, 0, ClickType.QUICK_MOVE, first);
-        check(first.getInventory().getItem(0).getCount() == 8 && machine.balance() == 51 * 16,
+        check(first.getInventory().getItem(0).getCount() == 8 && account.balance() == 51 * 16,
                 "Catalog shift-click transmuted instead of moving inventory stack");
         check(!submit(main, first, 3, Packets.Action.SELECT, Tmu.id("unknown"), 0), "Undiscovered selection accepted");
-        check(machine.selection() == null && main.getSlot(0).isActive(), "Invalid selection modified or trapped the menu");
+        check(account.selection() == null && main.getSlot(0).isActive(), "Invalid selection modified or trapped the menu");
         check(submit(main, first, 4, Packets.Action.OPEN_CATALOG, null, 0)
-                && submit(main, first, 5, Packets.Action.SELECT, DIRT, 0), "Confirmed selection failed");
-        check(machine.selection().equals(DIRT) && main.getSlot(0).isActive(), "Confirmation did not return to main screen");
+                && submit(main, first, 5, Packets.Action.TOGGLE_FAVORITE, FRAG, 0)
+                && submit(main, first, 6, Packets.Action.SELECT, DIRT, 0), "Catalog actions failed");
+        check(terminal.openAccount(first).isFavorite(FRAG) && separate.discoveries().isEmpty()
+                && separate.selection() == null && !separate.isFavorite(FRAG), "Personal catalog leaked to a second player");
         check(submit(other, second, 1, Packets.Action.OPEN_CATALOG, null, 0)
                 && submit(other, second, 2, Packets.Action.BACK, null, 0), "Returning from catalog failed");
-        check(machine.selection().equals(DIRT), "Back overwrote persisted selection");
+        check(account.selection().equals(DIRT) && main.getSlot(0).isActive(), "Confirmation or back changed the selection");
 
         check(!other.handle(new Packets.Request(17, main.session(), 3, Packets.Action.ORDER, DIRT, 5), second),
                 "Another menu accepted a request with a reused container id");
-        check(!submit(other, second, 3, Packets.Action.ORDER, FRAG, 5), "Forged item order accepted");
-        check(!submit(other, second, 4, Packets.Action.ORDER, DIRT, 255), "Unknown quantity accepted");
-        check(submit(main, first, 6, Packets.Action.ORDER, DIRT, 4), "Quantity order failed");
-        check(!submit(main, first, 6, Packets.Action.ORDER, DIRT, 4), "Replayed request executed twice");
-        check(submit(other, second, 5, Packets.Action.ORDER, DIRT, 5), "Maximum order failed");
-        check(!submit(main, first, 7, Packets.Action.ORDER, DIRT, 5), "Two menus spent the same balance");
-        check(machine.output().getItem(0).getCount() == 51 && machine.balance() == 0, "Shared transaction was not atomic");
+        check(!submit(other, second, 3, Packets.Action.ORDER, DIRT, 5), "One player spent another's balance");
+        check(!submit(next, first, 1, Packets.Action.ORDER, DIRT, 255), "Unknown quantity accepted");
+        check(submit(next, first, 2, Packets.Action.ORDER, DIRT, 4), "Selection did not follow player to second terminal");
+        check(!submit(next, first, 2, Packets.Action.ORDER, DIRT, 4), "Replayed request executed twice");
+        check(submit(main, first, 7, Packets.Action.ORDER, DIRT, 5), "Maximum order failed");
+        check(!submit(next, first, 3, Packets.Action.ORDER, DIRT, 5), "Two menus spent the same balance");
+        check(next.getSlot(1).getItem().getCount() == 51 && account.balance() == 0
+                && other.getSlot(1).getItem().isEmpty(), "Outputs did not follow the player's wallet");
         check(main.getCarried() == held, "Orders changed cursor inventory");
         test.succeed();
     }
@@ -125,7 +137,7 @@ public final class TmuGameTests {
         check(BalanceCycle.fill(Long.MAX_VALUE) > 0 && BalanceCycle.fill(Long.MAX_VALUE) <= 1,
                 "Large balance overflow");
         var id = java.util.UUID.randomUUID();
-        var snapshot = new Packets.Snapshot(4, id, Long.MAX_VALUE, DIRT, List.of(new Packets.Entry(DIRT, 16, true)));
+        var snapshot = new Packets.Snapshot(4, id, Long.MAX_VALUE, DIRT, 3, List.of(new Packets.Entry(DIRT, 16, true)));
         var request = new Packets.Request(4, id, 3, Packets.Action.ORDER, DIRT, 5);
         var buffer = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
         try {
@@ -153,66 +165,96 @@ public final class TmuGameTests {
 
     @GameTest(template = "empty")
     public static void outputCapacityAndPenalty(GameTestHelper test) {
-        TmuEntity entity = machine(test);
-        check(entity.produce(DIRT, 5) == 0, "Undiscovered item minted");
-        entity.deposit(new ItemStack(Items.DIRT));
+        var account = new TmuAccount(() -> {});
+        check(account.produce(DIRT, 5) == 0, "Undiscovered item minted");
+        account.deposit(new ItemStack(Items.DIRT));
         ItemStack fragments = new ItemStack(Tmu.FRAGMENTITE.get(), 20);
-        entity.deposit(fragments);
-        check(entity.produce(DIRT, 5) == 320 && entity.balance() == 681 * 16, "All or total cost incorrect");
-        for (int i = 0; i < 5; i++) check(entity.output().getItem(i).getCount() == 64, "Incomplete output");
-        check(entity.produce(FRAG, 0) == 0 && entity.balance() == 681 * 16, "Full output consumed balance");
-        var returned = entity.output().removeItem(0, 1);
-        check(Prices.generated(returned) && entity.deposit(returned) && entity.balance() == 681 * 16 + 12, "75% return failed");
-        check(entity.produce(DIRT, 4) == 1 && entity.output().getItem(0).getCount() == 64, "Compatible stack wasn't filled");
+        account.deposit(fragments);
+        check(account.produce(DIRT, 5) == 320 && account.balance() == 681 * 16, "All or total cost incorrect");
+        for (int i = 0; i < 5; i++) check(account.output().getItem(i).getCount() == 64, "Incomplete output");
+        check(account.produce(FRAG, 0) == 0 && account.balance() == 681 * 16, "Full output consumed balance");
+        var returned = account.output().removeItem(0, 1);
+        check(Prices.generated(returned) && account.deposit(returned) && account.balance() == 681 * 16 + 12, "75% return failed");
+        check(account.produce(DIRT, 4) == 1 && account.output().getItem(0).getCount() == 64, "Compatible stack wasn't filled");
         test.succeed();
     }
 
     @GameTest(template = "empty")
     public static void nonStackableAndQuantities(GameTestHelper test) {
-        TmuEntity entity = machine(test);
-        entity.deposit(new ItemStack(Items.SADDLE));
-        entity.deposit(new ItemStack(Tmu.FRAGMENTITE.get(), 64));
-        entity.deposit(new ItemStack(Items.DIAMOND, 12));
-        check(entity.produce(new ResourceLocation("minecraft", "saddle"), 5) == 5, "Non-stackable limit");
+        var account = new TmuAccount(() -> {});
+        account.deposit(new ItemStack(Items.SADDLE));
+        account.deposit(new ItemStack(Tmu.FRAGMENTITE.get(), 64));
+        account.deposit(new ItemStack(Items.DIAMOND, 12));
+        check(account.produce(new ResourceLocation("minecraft", "saddle"), 5) == 5, "Non-stackable limit");
         for (int i = 0; i < 5; i++) {
-            check(entity.output().getItem(i).getCount() == 1, "Non-stackable stack larger than one");
-            entity.output().removeItemNoUpdate(i);
+            check(account.output().getItem(i).getCount() == 1, "Non-stackable stack larger than one");
+            account.output().removeItemNoUpdate(i);
         }
         for (int button = 0; button < 5; button++) {
-            check(entity.produce(FRAG, button) == TmuMenu.QUANTITIES[button], "Incorrect button quantity");
+            check(account.produce(FRAG, button) == TmuMenu.QUANTITIES[button], "Incorrect button quantity");
         }
-        check(entity.output().getItem(0).getCount() == 64 && entity.output().getItem(1).getCount() == 27,
+        check(account.output().getItem(0).getCount() == 64 && account.output().getItem(1).getCount() == 27,
                 "Existing compatible stack must be filled first");
         test.succeed();
     }
 
     @GameTest(template = "empty")
-    public static void persistenceAndBlockDrop(GameTestHelper test) {
-        TmuEntity entity = machine(test);
-        entity.deposit(new ItemStack(Items.DIRT, 21));
-        entity.deposit(new ItemStack(Tmu.FRAGMENTITE.get(), 5));
-        entity.produce(FRAG, 0);
-        check(entity.select(FRAG), "Cannot set selection for persistence test");
-        check(entity.toggleFavorite(DIRT), "Cannot set favorite for persistence test");
-        long balance = entity.balance();
-        var before = entity.saveWithFullMetadata();
-        var loaded = net.minecraft.world.level.block.entity.BlockEntity.loadStatic(entity.getBlockPos(), entity.getBlockState(), before);
-        check(loaded instanceof TmuEntity restored && restored.balance() == balance
-                && restored.discoveries().equals(List.of(DIRT, FRAG))
-                && FRAG.equals(restored.selection()) && restored.isFavorite(DIRT) && !restored.isFavorite(FRAG)
-                && Prices.generated(restored.output().getItem(0)), "NBT round trip failed");
+    public static void persistenceAndLegacyMigration(GameTestHelper test) {
+        var terminal = machine(test);
+        var old = new TmuAccount(() -> {});
+        old.deposit(new ItemStack(Items.DIRT, 21));
+        old.deposit(new ItemStack(Tmu.FRAGMENTITE.get(), 5));
+        old.produce(FRAG, 0);
+        check(old.select(FRAG) && old.toggleFavorite(DIRT), "Could not prepare a 1.3.0 save");
+        var legacy = old.save(new net.minecraft.nbt.CompoundTag());
+        legacy.putString("LegacySource", java.util.UUID.randomUUID().toString());
+        terminal.load(legacy);
+        var drops = Block.getDrops(terminal.getBlockState(), test.getLevel(), terminal.getBlockPos(), terminal);
+        check(drops.size() == 1 && drops.get(0).is(Tmu.BLOCK_ITEM.get()), "Expected one legacy block drop");
 
-        var drops = Block.getDrops(entity.getBlockState(), test.getLevel(), entity.getBlockPos(), entity);
-        check(drops.size() == 1 && drops.get(0).is(Tmu.BLOCK_ITEM.get()), "Expected exactly one stateful block drop");
+        var player = nearbyPlayer(test, terminal);
+        var other = nearbyPlayer(test, terminal);
+        long balance = old.balance();
+        var account = terminal.openAccount(player);
+        check(account.balance() == balance && account.discoveries().equals(List.of(DIRT, FRAG))
+                && FRAG.equals(account.selection()) && account.isFavorite(DIRT)
+                && Prices.generated(account.output().getItem(0)), "Migration lost 1.3.0 data");
+        check(terminal.openAccount(other).balance() == 0 && terminal.openAccount(player).balance() == balance,
+                "Two opens credited the same legacy data twice");
+
         test.setBlock(POS, Blocks.AIR);
-        TmuEntity placed = machine(test);
-        check(placed.balance() == 0 && placed.output().isEmpty() && !placed.isFavorite(DIRT), "New block inherited previous state");
-        var player = test.makeMockPlayer();
+        var second = POS.east(2);
+        test.setBlock(second, Tmu.TRANSMUTER.get());
+        var placed = (TmuEntity) test.getLevel().getBlockEntity(test.absolutePos(second));
         check(net.minecraft.world.item.BlockItem.updateCustomBlockEntityTag(test.getLevel(), player, placed.getBlockPos(), drops.get(0)),
-                "Block item could not restore stored data");
-        check(placed.balance() == balance && placed.discoveries().equals(List.of(DIRT, FRAG))
-                && FRAG.equals(placed.selection()) && placed.isFavorite(DIRT)
-                && placed.output().getItem(0).is(Tmu.FRAGMENTITE.get()), "Block item lost state");
+                "Block item could not restore a pending migration");
+        placed.placedFromItem();
+        check(placed.openAccount(other).balance() == 0 && placed.openAccount(player).balance() == balance,
+                "Moving the legacy block allowed a duplicate transfer");
+
+        var menu = (TmuMenu) placed.createMenu(18, player.getInventory(), player);
+        check(!submit(menu, player, 1, Packets.Action.SET_CATALOG_ORDER, null, 3)
+                && submit(menu, player, 2, Packets.Action.OPEN_CATALOG, null, 0)
+                && !submit(menu, player, 3, Packets.Action.SET_CATALOG_ORDER, null, 255)
+                && submit(menu, player, 4, Packets.Action.SET_CATALOG_ORDER, null, 3)
+                && placed.openAccount(other).catalogOrder() == 0, "Catalog order was not private and validated");
+        var world = TmuPlayerData.get(test.getLevel());
+        var disk = world.save(new net.minecraft.nbt.CompoundTag());
+        var reloaded = TmuPlayerData.load(disk);
+        var saved = reloaded.account(player.getUUID());
+        check(saved.balance() == balance && saved.discoveries().equals(List.of(DIRT, FRAG))
+                && FRAG.equals(saved.selection()) && saved.isFavorite(DIRT) && saved.catalogOrder() == 3
+                && Prices.generated(saved.output().getItem(0)), "Player data did not survive reload");
+        String receipt = drops.get(0).getTag().getCompound("BlockEntityTag").getString("LegacySource");
+        check(!receipt.isEmpty() && reloaded.claim(receipt, old, other.getUUID())
+                && reloaded.account(other.getUUID()).balance() == 0, "Migration receipt did not survive reload");
+
+        for (int i = 0; i < TmuAccount.OUTPUTS; i++) saved.output().setItem(i, new ItemStack(Items.DIRT, 64));
+        check(!reloaded.claim("full", old, player.getUUID()) && saved.balance() == balance,
+                "Partial migration credited a block with full outputs");
+        saved.output().setItem(0, ItemStack.EMPTY);
+        check(reloaded.claim("full", old, player.getUUID()) && saved.balance() == balance * 2,
+                "Pending migration could not retry");
         test.succeed();
     }
 
@@ -275,29 +317,29 @@ public final class TmuGameTests {
     public static void favoriteMenuAndOrdering(GameTestHelper test) {
         var entity = machine(test);
         var player = nearbyPlayer(test, entity);
+        var account = entity.openAccount(player);
         var menu = (TmuMenu) entity.createMenu(11, player.getInventory(), player);
-        entity.deposit(new ItemStack(Items.DIRT));
-        entity.select(DIRT);
-        long balance = entity.balance();
+        account.deposit(new ItemStack(Items.DIRT));
+        account.select(DIRT);
+        long balance = account.balance();
 
         check(!submit(menu, player, 1, Packets.Action.TOGGLE_FAVORITE, DIRT, 0),
                 "Favorite accepted outside the catalog");
         check(submit(menu, player, 2, Packets.Action.OPEN_CATALOG, null, 0), "Cannot open catalog");
-        check(!submit(menu, player, 3, Packets.Action.TOGGLE_FAVORITE, FRAG, 0) && !entity.isFavorite(FRAG),
+        check(!submit(menu, player, 3, Packets.Action.TOGGLE_FAVORITE, FRAG, 0) && !account.isFavorite(FRAG),
                 "Undiscovered item could be marked");
-        check(submit(menu, player, 4, Packets.Action.TOGGLE_FAVORITE, DIRT, 0) && entity.isFavorite(DIRT),
+        check(submit(menu, player, 4, Packets.Action.TOGGLE_FAVORITE, DIRT, 0) && account.isFavorite(DIRT),
                 "A discovered item could not be marked");
-        check(!submit(menu, player, 4, Packets.Action.TOGGLE_FAVORITE, DIRT, 0) && entity.isFavorite(DIRT),
+        check(!submit(menu, player, 4, Packets.Action.TOGGLE_FAVORITE, DIRT, 0) && account.isFavorite(DIRT),
                 "Replayed click changed the favorite twice");
 
         var second = POS.east(2);
         test.setBlock(second, Tmu.TRANSMUTER.get());
         var other = (TmuEntity) test.getLevel().getBlockEntity(test.absolutePos(second));
-        other.deposit(new ItemStack(Items.DIRT));
-        check(!other.isFavorite(DIRT), "Favorite leaked to another machine");
-        check(submit(menu, player, 5, Packets.Action.TOGGLE_FAVORITE, DIRT, 0) && !entity.isFavorite(DIRT),
+        check(other.openAccount(player).isFavorite(DIRT), "Favorite did not follow the player to a second terminal");
+        check(submit(menu, player, 5, Packets.Action.TOGGLE_FAVORITE, DIRT, 0) && !account.isFavorite(DIRT),
                 "Second click did not clear the favorite");
-        check(entity.balance() == balance && DIRT.equals(entity.selection()) && entity.output().isEmpty(),
+        check(account.balance() == balance && DIRT.equals(account.selection()) && account.output().isEmpty(),
                 "Favorites altered the trade or selected item");
 
         var apple = new Packets.Entry(new ResourceLocation("minecraft", "apple"), 20, true);
@@ -324,29 +366,30 @@ public final class TmuGameTests {
     public static void entryPricesAndMetadata(GameTestHelper test) {
         var entity = machine(test);
         var player = nearbyPlayer(test, entity);
+        var account = entity.openAccount(player);
         var menu = (TmuMenu) entity.createMenu(1, player.getInventory(), player);
 
         menu.setCarried(new ItemStack(Items.BUCKET, 2));
         menu.clicked(0, 0, ClickType.PICKUP, player);
-        check(menu.getCarried().isEmpty() && menu.getSlot(0).getItem().isEmpty() && entity.balance() == 1540 * 16,
+        check(menu.getCarried().isEmpty() && menu.getSlot(0).getItem().isEmpty() && account.balance() == 1540 * 16,
                 "Empty buckets were not deposited");
         player.getInventory().setItem(9, new ItemStack(Items.RAW_IRON, 3));
         menu.clicked(TmuMenu.PLAYER_START, 0, ClickType.QUICK_MOVE, player);
-        check(player.getInventory().getItem(9).isEmpty() && entity.balance() == (1540 + 765) * 16,
+        check(player.getInventory().getItem(9).isEmpty() && account.balance() == (1540 + 765) * 16,
                 "Raw iron was not credited separately");
-        check(entity.deposit(new ItemStack(Items.GRASS_BLOCK)) && entity.balance() == (1540 + 765 + 2) * 16,
+        check(account.deposit(new ItemStack(Items.GRASS_BLOCK)) && account.balance() == (1540 + 765 + 2) * 16,
                 "Grass was not credited separately");
 
         var shield = new ItemStack(Items.SHIELD);
         check(Prices.redemption(shield) == 305 * 16, "Undamaged shield has the wrong price");
         shield.setDamageValue(shield.getMaxDamage() / 2);
         long half = Prices.redemption(shield);
-        check(half == 2440 && entity.deposit(shield), "Wear was not reflected in the shield's redemption");
+        check(half == 2440 && account.deposit(shield), "Wear was not reflected in the shield's redemption");
         var marked = new ItemStack(Items.SHIELD);
         marked.setDamageValue(marked.getMaxDamage() / 2);
         marked.getOrCreateTag().putBoolean(Prices.GENERATED, true);
         check(Prices.redemption(marked) == half * 3 / 4, "Loss of value for wear and provenance did not compose");
-        check(entity.deposit(marked), "Generated shield with normal durability metadata was refused");
+        check(account.deposit(marked), "Generated shield with normal durability metadata was refused");
 
         var decorated = new ItemStack(Items.SHIELD);
         decorated.enchant(net.minecraft.world.item.enchantment.Enchantments.UNBREAKING, 1);
@@ -433,35 +476,54 @@ public final class TmuGameTests {
     @GameTest(template = "empty")
     public static void economyAudit(GameTestHelper test) throws java.io.IOException {
         var ids = net.minecraftforge.registries.ForgeRegistries.ITEMS.getKeys().stream()
-                .filter(id -> id.getNamespace().equals("minecraft") || id.getNamespace().equals(Tmu.ID))
                 .sorted().toList();
-        var entity = machine(test);
+        var references = Prices.seedReferences();
+        var vanilla = Prices.vanillaReferences();
+        var live = ProjectEPrices.read();
+        var upstream = new java.util.TreeMap<String, Long>();
+        var account = new TmuAccount(() -> {});
         var rows = new java.util.ArrayList<String>();
-        rows.add("item\tvalor_tmu\testado");
+        rows.add("item\temc_referencia\tvalor_tmu\ttestado");
         for (var id : ids) {
+            var item = net.minecraftforge.registries.ForgeRegistries.ITEMS.getValue(id);
+            Long emc = live.get(item);
+            if (emc != null) upstream.put(id.toString(), emc);
+            BigDecimal reference = references.get(item);
+            if (reference == null) reference = emc == null ? vanilla.get(item) : BigDecimal.valueOf(emc);
+            if (reference != null && reference.signum() > 0 && !id.equals(FRAG)) {
+                check(Prices.price(id) == Prices.quantize(reference), "EMC reference missing or rounded incorrectly: " + id);
+            }
             long price = Prices.price(id);
+            String label = id + "\t" + (reference == null ? "" : reference.toPlainString()) + "\t";
             if (price == 0) {
-                rows.add(id + "\t\tsem preço");
+                rows.add(label + "\tsem preço");
                 continue;
             }
             var stack = new ItemStack(net.minecraftforge.registries.ForgeRegistries.ITEMS.getValue(id));
             if (stack.getItem().getCraftingRemainingItem() == Items.BUCKET) {
-                check(!entity.canDeposit(stack), "Priced filled bucket can lose its contents: " + id);
-                rows.add(id + "\t" + Prices.format(price, Locale.ROOT) + "\tbalde com conteúdo");
+                check(!account.canDeposit(stack), "Priced filled bucket can lose its contents: " + id);
+                rows.add(label + Prices.format(price, Locale.ROOT) + "\tbalde com conteúdo");
             } else if (!stack.serializeNBT().getCompound("ForgeCaps").isEmpty()) {
-                check(!entity.canDeposit(stack), "Priced item can lose its Forge capability data: " + id);
-                rows.add(id + "\t" + Prices.format(price, Locale.ROOT) + "\tdados Forge armazenados");
+                check(!account.canDeposit(stack), "Priced item can lose its Forge capability data: " + id);
+                rows.add(label + Prices.format(price, Locale.ROOT) + "\tdados Forge armazenados");
             } else if (!Prices.supportedStack(stack)) {
-                check(!entity.canDeposit(stack), "Priced item can lose unaccounted NBT: " + id);
-                rows.add(id + "\t" + Prices.format(price, Locale.ROOT) + "\tNBT especial no item padrão");
+                check(!account.canDeposit(stack), "Priced item can lose unaccounted NBT: " + id);
+                rows.add(label + Prices.format(price, Locale.ROOT) + "\tNBT especial no item padrão");
             } else {
-                long before = entity.balance();
-                check(entity.deposit(stack) && stack.isEmpty() && entity.balance() - before == price,
+                var lines = new java.util.ArrayList<net.minecraft.network.chat.Component>();
+                PriceTooltip.append(lines, stack, price, Locale.ROOT);
+                check(lines.size() == 1, "Priced item lost its tooltip or displays unavailable: " + id);
+                long before = account.balance();
+                check(account.deposit(stack) && stack.isEmpty() && account.balance() - before == price,
                         "Priced default item could not be deposited at full value: " + id);
-                rows.add(id + "\t" + Prices.format(price, Locale.ROOT) + "\tcomercializável");
+                rows.add(label + Prices.format(price, Locale.ROOT) + "\tcomercializável");
             }
         }
         java.nio.file.Files.write(java.nio.file.Path.of("economia-tmu.tsv"), rows, java.nio.charset.StandardCharsets.UTF_8);
+        if (!upstream.isEmpty()) {
+            java.nio.file.Files.writeString(java.nio.file.Path.of("projecte-emc.json"),
+                    new com.google.gson.GsonBuilder().setPrettyPrinting().create().toJson(upstream));
+        }
         test.succeed();
     }
 

@@ -1,157 +1,64 @@
 package io.github.petrickfaria.tmu;
 
-import java.util.LinkedHashSet;
-import java.util.List;
+import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.StringTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.ContainerHelper;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.MenuProvider;
-import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.core.NonNullList;
-import net.minecraftforge.registries.ForgeRegistries;
 
 public final class TmuEntity extends BlockEntity implements MenuProvider {
-    static final int OUTPUTS = 5;
-    private long balance;
-    private long revision;
-    private ResourceLocation selected;
-    private final LinkedHashSet<ResourceLocation> discoveries = new LinkedHashSet<>();
-    private final LinkedHashSet<ResourceLocation> favorites = new LinkedHashSet<>();
-    private final SimpleContainer output = new SimpleContainer(OUTPUTS) {
-        @Override public void setChanged() { TmuEntity.this.setChanged(); }
-    };
+    // Kept as a recovery source. The player's credit and the receipt are saved together.
+    private TmuAccount legacy;
+    private String legacySource = "";
 
     public TmuEntity(BlockPos pos, BlockState state) { super(Tmu.ENTITY.get(), pos, state); }
 
-    long balance() { return balance; }
-    long revision() { return revision; }
-    List<ResourceLocation> discoveries() { return List.copyOf(discoveries); }
-    boolean isFavorite(ResourceLocation item) { return favorites.contains(item); }
-
-    boolean toggleFavorite(ResourceLocation item) {
-        if (!active() || !available(item)) return false;
-        if (!favorites.remove(item)) favorites.add(item);
-        changed();
-        return true;
-    }
-
-    ResourceLocation selection() {
-        if (selected != null && !available(selected)) {
-            selected = null;
-            changed();
-        }
-        return selected;
-    }
-    boolean select(ResourceLocation item) {
-        if (!active() || !available(item)) return false;
-        if (!item.equals(selected)) {
-            selected = item;
-            changed();
-        }
-        return true;
-    }
-    private boolean available(ResourceLocation item) {
-        return item != null && discoveries.contains(item) && Prices.price(item) > 0;
-    }
-    SimpleContainer output() { return output; }
-    boolean hasContents() { return balance != 0 || !discoveries.isEmpty() || !output.isEmpty(); }
     boolean active() {
         return level != null && !level.isClientSide && !isRemoved() && level.getBlockEntity(worldPosition) == this;
     }
 
-    boolean canDeposit(ItemStack stack) {
-        long units = Prices.redemption(stack);
-        return active() && !stack.isEmpty() && units > 0 && stack.getCount() <= (Long.MAX_VALUE - balance) / units;
-    }
+    boolean hasContents() { return legacy != null; }
 
-    boolean deposit(ItemStack stack) {
-        if (!canDeposit(stack)) return false;
-        balance += Prices.redemption(stack) * stack.getCount();
-        discoveries.add(ForgeRegistries.ITEMS.getKey(stack.getItem()));
-        stack.setCount(0);
-        changed();
-        return true;
-    }
-
-    int produce(ResourceLocation id, int button) {
-        if (!active() || !discoveries.contains(id) || button < 0 || button >= TmuMenu.QUANTITIES.length) return 0;
-        long cost = Prices.price(id);
-        var item = ForgeRegistries.ITEMS.getValue(id);
-        if (cost <= 0 || item == null) return 0;
-        ItemStack exemplar = new ItemStack(item);
-        exemplar.getOrCreateTag().putBoolean(Prices.GENERATED, true);
-        int remaining = (int) Math.min(balance / cost, TmuMenu.QUANTITIES[button]);
-        int fulfilled = 0;
-        for (int pass = 0; pass < 2 && remaining > 0; pass++) {
-            for (int slot = 0; slot < OUTPUTS && remaining > 0; slot++) {
-                ItemStack current = output.getItem(slot);
-                if (pass == 0 ? current.isEmpty() || !ItemStack.isSameItemSameTags(current, exemplar) : !current.isEmpty()) continue;
-                int room = Math.min(exemplar.getMaxStackSize(), output.getMaxStackSize()) - current.getCount();
-                int added = Math.min(room, remaining);
-                if (added <= 0) continue;
-                ItemStack replacement = exemplar.copy();
-                replacement.setCount(current.getCount() + added);
-                output.setItem(slot, replacement);
-                fulfilled += added;
-                remaining -= added;
-            }
+    void placedFromItem() {
+        if (legacy != null && legacySource.isEmpty()) {
+            legacySource = UUID.randomUUID().toString();
+            setChanged();
         }
-        if (fulfilled > 0) {
-            balance -= cost * fulfilled;
-            changed();
-        }
-        return fulfilled;
     }
 
-    private void changed() {
-        revision++;
-        setChanged();
+    TmuAccount openAccount(Player player) {
+        var data = TmuPlayerData.get((ServerLevel) level);
+        if (legacy != null && !data.claim(source(), legacy, player.getUUID())) {
+            player.displayClientMessage(Component.translatable("screen.tmu.migration_pending"), false);
+        }
+        return data.account(player.getUUID());
+    }
+
+    private String source() {
+        if (!legacySource.isEmpty()) return legacySource;
+        return level.dimension().location() + "/" + worldPosition.asLong();
     }
 
     @Override protected void saveAdditional(CompoundTag tag) {
         super.saveAdditional(tag);
-        tag.putLong("Balance", balance);
-        ListTag found = new ListTag();
-        discoveries.forEach(id -> found.add(StringTag.valueOf(id.toString())));
-        tag.put("Discoveries", found);
-        ListTag marked = new ListTag();
-        favorites.forEach(id -> marked.add(StringTag.valueOf(id.toString())));
-        tag.put("Favorites", marked);
-        if (selected != null) tag.putString("Selection", selected.toString());
-        NonNullList<ItemStack> stacks = NonNullList.withSize(OUTPUTS, ItemStack.EMPTY);
-        for (int i = 0; i < OUTPUTS; i++) stacks.set(i, output.getItem(i));
-        ContainerHelper.saveAllItems(tag, stacks);
+        if (legacy != null) {
+            legacy.save(tag);
+            if (level != null || !legacySource.isEmpty()) tag.putString("LegacySource", source());
+        }
     }
 
     @Override public void load(CompoundTag tag) {
         super.load(tag);
-        balance = Math.max(0, tag.getLong("Balance"));
-        discoveries.clear();
-        for (Tag value : tag.getList("Discoveries", Tag.TAG_STRING)) {
-            ResourceLocation id = ResourceLocation.tryParse(value.getAsString());
-            if (id != null) discoveries.add(id);
-        }
-        favorites.clear();
-        for (Tag value : tag.getList("Favorites", Tag.TAG_STRING)) {
-            ResourceLocation id = ResourceLocation.tryParse(value.getAsString());
-            if (id != null && discoveries.contains(id)) favorites.add(id);
-        }
-        NonNullList<ItemStack> stacks = NonNullList.withSize(OUTPUTS, ItemStack.EMPTY);
-        selected = tag.contains("Selection", Tag.TAG_STRING) ? ResourceLocation.tryParse(tag.getString("Selection")) : null;
-        ContainerHelper.loadAllItems(tag, stacks);
-        for (int i = 0; i < OUTPUTS; i++) output.setItem(i, stacks.get(i));
-        revision++;
+        var previous = new TmuAccount(() -> {});
+        previous.load(tag);
+        legacy = previous.hasContents() ? previous : null;
+        legacySource = tag.getString("LegacySource");
     }
 
     @Override public Component getDisplayName() { return Component.translatable("block.tmu.transmuter"); }

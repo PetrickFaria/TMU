@@ -17,14 +17,16 @@ import net.minecraftforge.network.PacketDistributor;
 import net.minecraftforge.network.simple.SimpleChannel;
 
 public final class Packets {
-    private static final String VERSION = "4";
+    private static final String VERSION = "5";
     private static final SimpleChannel CHANNEL =
             NetworkRegistry.newSimpleChannel(Tmu.id("main"), () -> VERSION, VERSION::equals, VERSION::equals);
 
     private Packets() {}
 
     public enum Action {
-        OPEN_CATALOG, BACK, SELECT, ORDER, TOGGLE_FAVORITE;
+        OPEN_CATALOG, BACK, SELECT, ORDER, TOGGLE_FAVORITE, SET_CATALOG_ORDER;
+
+        boolean hasQuantity() { return this == ORDER || this == SET_CATALOG_ORDER; }
 
         boolean hasItem() {
             return this == SELECT || this == ORDER || this == TOGGLE_FAVORITE;
@@ -39,7 +41,7 @@ public final class Packets {
             long sequence = buffer.readVarLong();
             Action action = buffer.readEnum(Action.class);
             ResourceLocation item = action.hasItem() ? buffer.readResourceLocation() : null;
-            int quantity = action == Action.ORDER ? buffer.readUnsignedByte() : 0;
+            int quantity = action.hasQuantity() ? buffer.readUnsignedByte() : 0;
             return new Request(menuId, session, sequence, action, item, quantity);
         }
         void write(FriendlyByteBuf buffer) {
@@ -48,21 +50,22 @@ public final class Packets {
             buffer.writeVarLong(sequence);
             buffer.writeEnum(action);
             if (action.hasItem()) buffer.writeResourceLocation(item);
-            if (action == Action.ORDER) buffer.writeByte(quantity);
+            if (action.hasQuantity()) buffer.writeByte(quantity);
         }
     }
 
-    public record Snapshot(int menuId, UUID session, long balance, ResourceLocation selected, List<Entry> catalog) {
+    public record Snapshot(int menuId, UUID session, long balance, ResourceLocation selected, int catalogOrder, List<Entry> catalog) {
         static Snapshot read(FriendlyByteBuf buffer) {
             int menuId = buffer.readVarInt();
             UUID session = buffer.readUUID();
             long balance = buffer.readVarLong();
             ResourceLocation selected = buffer.readBoolean() ? buffer.readResourceLocation() : null;
+            int catalogOrder = buffer.readUnsignedByte();
             int count = buffer.readVarInt();
             if (count < 0 || count > 65536) throw new IllegalArgumentException("Invalid TMU catalog length");
             var entries = new ArrayList<Entry>(count);
             for (int i = 0; i < count; i++) entries.add(new Entry(buffer.readResourceLocation(), buffer.readVarLong(), buffer.readBoolean()));
-            return new Snapshot(menuId, session, balance, selected, List.copyOf(entries));
+            return new Snapshot(menuId, session, balance, selected, catalogOrder, List.copyOf(entries));
         }
         void write(FriendlyByteBuf buffer) {
             buffer.writeVarInt(menuId);
@@ -70,6 +73,7 @@ public final class Packets {
             buffer.writeVarLong(balance);
             buffer.writeBoolean(selected != null);
             if (selected != null) buffer.writeResourceLocation(selected);
+            buffer.writeByte(catalogOrder);
             buffer.writeVarInt(catalog.size());
             for (Entry entry : catalog) {
                 buffer.writeResourceLocation(entry.id());

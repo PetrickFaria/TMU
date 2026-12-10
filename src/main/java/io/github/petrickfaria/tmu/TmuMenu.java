@@ -18,17 +18,18 @@ public final class TmuMenu extends AbstractContainerMenu {
     public static final int WIDTH = 294;
     public static final int HEIGHT = 234;
     public static final int INPUT_X = 51;
-    public static final int MACHINE_Y = 113;
+    public static final int MACHINE_Y = 104;
     public static final int OUTPUT_X = 160;
     public static final int OUTPUT_SPACING = 21;
     public static final int INVENTORY_X = 67;
     public static final int INVENTORY_Y = 158;
     public static final int HOTBAR_Y = 213;
-    static final int PLAYER_START = 1 + TmuEntity.OUTPUTS;
+    static final int PLAYER_START = 1 + TmuAccount.OUTPUTS;
     private static final int HOTBAR_START = PLAYER_START + 27;
     private final Player owner;
     private final BlockPos pos;
     private final TmuEntity machine;
+    private final TmuAccount account;
     private final SimpleContainer input = new SimpleContainer(1);
     private final UUID session = UUID.randomUUID();
     private boolean catalogOpen;
@@ -36,20 +37,22 @@ public final class TmuMenu extends AbstractContainerMenu {
     private long sentRevision = -1;
     private int sentPriceRevision = -1;
     private Packets.Snapshot snapshot;
+    private int catalogOrder;
 
     TmuMenu(int id, Inventory inventory, BlockPos pos, TmuEntity machine) {
         super(Tmu.MENU.get(), id);
         owner = inventory.player;
         this.machine = machine;
+        account = machine == null ? null : machine.openAccount(owner);
         this.pos = pos;
         addSlot(new Slot(input, 0, INPUT_X, MACHINE_Y) {
             @Override public boolean isActive() { return !catalogOpen; }
             @Override public boolean mayPlace(ItemStack stack) {
-                return !catalogOpen && (machine == null || machine.canDeposit(stack));
+                return !catalogOpen && (account == null || account.canDeposit(stack));
             }
         });
-        var output = machine == null ? new SimpleContainer(TmuEntity.OUTPUTS) : machine.output();
-        for (int slot = 0; slot < TmuEntity.OUTPUTS; slot++) {
+        var output = account == null ? new SimpleContainer(TmuAccount.OUTPUTS) : account.output();
+        for (int slot = 0; slot < TmuAccount.OUTPUTS; slot++) {
             addSlot(new Slot(output, slot, OUTPUT_X + slot * OUTPUT_SPACING, MACHINE_Y) {
                 @Override public boolean isActive() { return !catalogOpen; }
                 @Override public boolean mayPickup(Player player) { return !catalogOpen; }
@@ -77,7 +80,7 @@ public final class TmuMenu extends AbstractContainerMenu {
         if (catalogOpen && slot >= 0 && slot < PLAYER_START) return;
         if (slot == 0 && (type == ClickType.THROW || type == ClickType.CLONE)) return;
         super.clicked(slot, button, type, player);
-        if (machine != null && !catalogOpen && machine.deposit(input.getItem(0))) input.setItem(0, ItemStack.EMPTY);
+        if (machine != null && !catalogOpen && account.deposit(input.getItem(0))) input.setItem(0, ItemStack.EMPTY);
     }
 
     @Override public boolean canDragTo(Slot slot) { return slot.isActive(); }
@@ -98,7 +101,7 @@ public final class TmuMenu extends AbstractContainerMenu {
                     : moveItemStackTo(current, PLAYER_START, HOTBAR_START, false);
             if (!moved) return ItemStack.EMPTY;
         } else if (index >= PLAYER_START) {
-            if (machine == null || !machine.deposit(current)) return ItemStack.EMPTY;
+            if (machine == null || !account.deposit(current)) return ItemStack.EMPTY;
         } else if (!moveItemStackTo(current, PLAYER_START, slots.size(), true)) {
             return ItemStack.EMPTY;
         }
@@ -127,14 +130,17 @@ public final class TmuMenu extends AbstractContainerMenu {
             case SELECT -> {
                 if (!catalogOpen) return false;
                 catalogOpen = false;
-                if (!machine.select(request.item())) return false;
+                if (!account.select(request.item())) return false;
             }
             case TOGGLE_FAVORITE -> {
-                return catalogOpen && machine.toggleFavorite(request.item());
+                return catalogOpen && account.toggleFavorite(request.item());
+            }
+            case SET_CATALOG_ORDER -> {
+                return catalogOpen && account.setCatalogOrder(request.quantity());
             }
             case ORDER -> {
-                if (catalogOpen || request.item() == null || !request.item().equals(machine.selection())) return false;
-                return machine.produce(request.item(), request.quantity()) > 0;
+                if (catalogOpen || request.item() == null || !request.item().equals(account.selection())) return false;
+                return account.produce(request.item(), request.quantity()) > 0;
             }
         }
         return true;
@@ -143,20 +149,22 @@ public final class TmuMenu extends AbstractContainerMenu {
     @Override public void broadcastChanges() {
         super.broadcastChanges();
         if (machine == null || !(owner instanceof ServerPlayer player) || !stillValid(player)) return;
-        ResourceLocation selected = machine.selection();
-        if (machine.revision() == sentRevision && Prices.revision() == sentPriceRevision) return;
-        List<Packets.Entry> catalog = machine.discoveries().stream()
-                .map(id -> new Packets.Entry(id, Prices.price(id), machine.isFavorite(id)))
+        ResourceLocation selected = account.selection();
+        if (account.revision() == sentRevision && Prices.revision() == sentPriceRevision) return;
+        List<Packets.Entry> catalog = account.discoveries().stream()
+                .map(id -> new Packets.Entry(id, Prices.price(id), account.isFavorite(id)))
                 .filter(entry -> entry.cost() > 0).toList();
-        Packets.send(player, new Packets.Snapshot(containerId, session, machine.balance(), selected, catalog));
-        sentRevision = machine.revision();
+        Packets.send(player, new Packets.Snapshot(containerId, session, account.balance(), selected, account.catalogOrder(), catalog));
+        sentRevision = account.revision();
         sentPriceRevision = Prices.revision();
     }
 
     public long balance() { return snapshot == null ? 0 : snapshot.balance(); }
     public ResourceLocation selection() { return snapshot == null ? null : snapshot.selected(); }
     public List<Packets.Entry> catalog() { return snapshot == null ? List.of() : snapshot.catalog(); }
+    public int catalogOrder() { return catalogOrder; }
     public void snapshot(Packets.Snapshot update) {
+        if (snapshot == null) catalogOrder = update.catalogOrder();
         if (snapshot == null || snapshot.session().equals(update.session())) snapshot = update;
     }
 
@@ -164,6 +172,7 @@ public final class TmuMenu extends AbstractContainerMenu {
         if (snapshot == null) return false;
         Packets.request(new Packets.Request(containerId, snapshot.session(), ++lastRequest, action, item, quantity));
         if (action == Packets.Action.OPEN_CATALOG) catalogOpen = true;
+        if (action == Packets.Action.SET_CATALOG_ORDER) catalogOrder = quantity;
         if (action == Packets.Action.SELECT || action == Packets.Action.BACK) catalogOpen = false;
         return true;
     }

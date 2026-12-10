@@ -33,6 +33,11 @@
                   "op": "replace"
                 },
                 {
+                  "source": "LegacySource",
+                  "target": "BlockEntityTag.LegacySource",
+                  "op": "replace"
+                },
+                {
                   "source": "Items",
                   "target": "BlockEntityTag.Items",
                   "op": "replace"

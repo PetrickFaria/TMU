@@ -12,6 +12,7 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.common.extensions.IForgeMenuType;
 import net.minecraftforge.event.server.ServerAboutToStartEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.event.server.ServerStartingEvent;
 import net.minecraftforge.event.OnDatapackSyncEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -57,7 +58,7 @@ public final class Tmu {
             var server = event.getServer();
             Prices.load(server.getRecipeManager(), server.getResourceManager());
         });
-        forge.addListener((OnDatapackSyncEvent event) -> {
+        forge.addListener(EventPriority.LOWEST, (OnDatapackSyncEvent event) -> {
             if (event.getPlayer() == null) {
                 var server = event.getPlayerList().getServer();
                 Prices.load(server.getRecipeManager(), server.getResourceManager());

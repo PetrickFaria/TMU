@@ -34,7 +34,7 @@ public final class TmuScreen extends TmuContainerScreen {
 
     @Override protected void init() {
         super.init();
-        addRenderableWidget(new PanelButton(79, 56, 136, 41,
+        addRenderableWidget(new PanelButton(87, 55, 120, 36,
                 Component.translatable("screen.tmu.choose"), this::openCatalog, () -> false, true) {
             @Override public void renderButton(PoseStack pose, int mouseX, int mouseY, float tick) {
                 if (isHoveredOrFocused()) fill(pose, x + 6, y + 4, x + getWidth() - 6, y + height - 4, 0x315c1a8f);
@@ -46,7 +46,7 @@ public final class TmuScreen extends TmuContainerScreen {
             int index = i;
             boolean all = i == labels.length;
             Component label = all ? Component.translatable("screen.tmu.all") : Component.literal(labels[i]);
-            quantities.add(button(45 + i * 34, 133, 32, 16, label, () -> buy(index), () -> false, all));
+            quantities.add(button(45 + i * 34, 126, 32, 16, label, () -> buy(index), () -> false, all));
         }
     }
 
@@ -71,20 +71,20 @@ public final class TmuScreen extends TmuContainerScreen {
         balanceBar(pose);
         flowArrows(pose);
         fit(pose, playerInventoryTitle, 26, 151, 100, .8f, CREAM, false);
-        fit(pose, Component.translatable("screen.tmu.input"), 59, 103, 59, .75f, CREAM, true);
-        fit(pose, Component.translatable("screen.tmu.output"), 210, 103, 105, .75f, CREAM, true);
+        fit(pose, Component.translatable("screen.tmu.input"), 59, 94, 59, .75f, CREAM, true);
+        fit(pose, Component.translatable("screen.tmu.output"), 210, 94, 105, .75f, CREAM, true);
 
         var entry = selection();
         if (entry == null) {
-            fit(pose, Component.literal("?"), 100, 69, 24, 1.4f, LILAC, true);
-            fit(pose, Component.translatable("screen.tmu.no_selection"), 119, 65, 88, .86f, CREAM, false);
+            fit(pose, Component.literal("?"), 106, 64, 23, 1.4f, LILAC, true);
+            fit(pose, Component.translatable("screen.tmu.no_selection"), 123, 61, 77, .86f, CREAM, false);
         } else {
             var item = stack(entry);
-            icon(item, 88, 65, 24);
-            fit(pose, item.getHoverName(), 118, 62, 87, 1, CREAM, false);
-            fit(pose, Component.translatable("screen.tmu.cost_label", price(entry.cost())), 118, 73, 87, .83f, GOLD, false);
+            icon(item, 95, 62, 23);
+            fit(pose, item.getHoverName(), 123, 58, 77, 1, CREAM, false);
+            fit(pose, Component.translatable("screen.tmu.cost_label", price(entry.cost())), 123, 69, 77, .83f, GOLD, false);
         }
-        fit(pose, Component.translatable("screen.tmu.choose"), 118, 85, 87, .73f, LILAC, false);
+        fit(pose, Component.translatable("screen.tmu.choose"), 123, 80, 77, .73f, LILAC, false);
     }
 
     private void balanceBar(PoseStack pose) {

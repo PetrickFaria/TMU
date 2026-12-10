@@ -36,6 +36,8 @@ final class TmuCatalogScreen extends TmuContainerScreen {
         super(menu, inventory, title, "tmu_catalog");
         this.main = main;
         candidate = menu.selection();
+        sort = menu.catalogOrder() / 2;
+        ascending = menu.catalogOrder() % 2 == 0;
     }
 
     @Override protected void init() {
@@ -60,14 +62,14 @@ final class TmuCatalogScreen extends TmuContainerScreen {
         for (int i = 0; i < labels.length; i++) {
             int index = i;
             PanelButton filter = button(141 + 34 * i, 43, 32, 15, Component.literal(labels[i]),
-                    () -> { sort = index; page = 0; updateResults(); }, () -> sort == index, false);
+                    () -> changeOrder(index, ascending), () -> sort == index, false);
             filter.tooltip(hints[i]);
             filters.add(filter);
         }
         PanelButton up = button(247, 43, 15, 15, Component.literal("▲"),
-                () -> direction(true), () -> ascending, false);
+                () -> changeOrder(sort, true), () -> ascending, false);
         PanelButton down = button(265, 43, 15, 15, Component.literal("▼"),
-                () -> direction(false), () -> !ascending, false);
+                () -> changeOrder(sort, false), () -> !ascending, false);
         up.tooltip("screen.tmu.asc");
         down.tooltip("screen.tmu.desc");
         filters.add(up);
@@ -110,7 +112,11 @@ final class TmuCatalogScreen extends TmuContainerScreen {
 
     private int totalPages() { return Math.max(1, (results.size() + PAGE_SIZE - 1) / PAGE_SIZE); }
 
-    private void direction(boolean increasing) {
+    private void changeOrder(int index, boolean increasing) {
+        if (sort == index && ascending == increasing) return;
+        int order = index * 2 + (increasing ? 0 : 1);
+        if (!menu.request(Packets.Action.SET_CATALOG_ORDER, null, order)) return;
+        sort = index;
         ascending = increasing;
         page = 0;
         updateResults();

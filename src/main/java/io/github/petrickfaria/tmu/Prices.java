@@ -62,7 +62,7 @@ public final class Prices {
     }
 
     static boolean supportedStack(ItemStack stack) {
-        if (stack.isEmpty() || stack.getItem().getCraftingRemainingItem() == Items.BUCKET) return false;
+        if (stack.isEmpty() || stack.is(Items.FILLED_MAP) || stack.getItem().getCraftingRemainingItem() == Items.BUCKET) return false;
         var tag = stack.getTag();
         if (tag != null) {
             int known = generated(stack) && tag.contains(GENERATED, Tag.TAG_BYTE) && tag.getByte(GENERATED) == 1 ? 1 : 0;
@@ -74,29 +74,52 @@ public final class Prices {
         return stack.serializeNBT().getCompound("ForgeCaps").isEmpty();
     }
 
-    static void load(RecipeManager manager, ResourceManager resources) {
+    static Map<Item, BigDecimal> seedReferences() {
         var references = new HashMap<Item, BigDecimal>();
-        try (var stream = Prices.class.getResourceAsStream("/tmu/emc.json");
+        readReferences("/tmu/emc.json", references, true);
+        return references;
+    }
+
+    static Map<Item, BigDecimal> vanillaReferences() {
+        var references = new HashMap<Item, BigDecimal>();
+        readReferences("/tmu/projecte-vanilla.json", references, false);
+        return references;
+    }
+
+    private static void readReferences(String path, Map<Item, BigDecimal> references, boolean explicit) {
+        try (var stream = Prices.class.getResourceAsStream(path);
              var reader = new InputStreamReader(stream, java.nio.charset.StandardCharsets.UTF_8)) {
             JsonParser.parseReader(reader).getAsJsonObject().entrySet().forEach(entry -> {
                 String key = entry.getKey();
                 BigDecimal raw = entry.getValue().getAsBigDecimal();
                 if (key.startsWith("#")) {
                     TagKey<Item> tag = TagKey.create(Registry.ITEM_REGISTRY, new ResourceLocation(key.substring(1)));
-                    ForgeRegistries.ITEMS.tags().getTag(tag).forEach(item -> {
-                        if (ForgeRegistries.ITEMS.getKey(item).getNamespace().equals("minecraft")) {
-                            references.putIfAbsent(item, raw);
-                        }
-                    });
+                    ForgeRegistries.ITEMS.tags().getTag(tag).forEach(item -> references.putIfAbsent(item, raw));
                 } else {
                     Item item = ForgeRegistries.ITEMS.getValue(new ResourceLocation(key));
-                    if (item != null && item != Items.AIR) references.put(item, raw);
+                    if (item != null && item != Items.AIR) {
+                        if (explicit) references.put(item, raw);
+                        else references.putIfAbsent(item, raw);
+                    }
                 }
             });
         } catch (java.io.IOException exception) {
-            throw new IllegalStateException("Unable to load bundled EMC table", exception);
+            throw new IllegalStateException("Unable to load bundled EMC table " + path, exception);
         }
-        references.remove(Items.FILLED_MAP);
+    }
+
+    static void load(RecipeManager manager, ResourceManager resources) {
+        var references = seedReferences();
+        var live = ProjectEPrices.read();
+        live.forEach((item, emc) -> {
+            var raw = BigDecimal.valueOf(emc);
+            try {
+                if (quantize(raw) > 0) references.putIfAbsent(item, raw);
+            } catch (ArithmeticException exception) {
+                LogUtils.getLogger().warn("ProjectE EMC outside the TMU balance range for {}", ForgeRegistries.ITEMS.getKey(item));
+            }
+        });
+        vanillaReferences().forEach(references::putIfAbsent);
         for (var resource : resources.getResourceStack(Tmu.id("prices.json"))) {
             try (var reader = resource.openAsReader()) {
                 applyOverrides(JsonParser.parseReader(reader).getAsJsonObject(), references);
@@ -114,8 +137,7 @@ public final class Prices {
             var next = new HashMap<>(derived);
             for (var recipe : recipes) {
                 ItemStack output = recipe.getResultItem();
-                if (!supportedStack(output) || output.isDamaged() || generated(output) || references.containsKey(output.getItem())
-                        || !ForgeRegistries.ITEMS.getKey(output.getItem()).getNamespace().equals("minecraft")) continue;
+                if (!supportedStack(output) || output.isDamaged() || generated(output) || references.containsKey(output.getItem())) continue;
                 BigDecimal cost = recipeCost(recipe, derived);
                 if (cost.signum() > 0) next.merge(output.getItem(), cost, BigDecimal::min);
             }
@@ -130,8 +152,8 @@ public final class Prices {
         });
         prices = Map.copyOf(resolved);
         revision++;
-        LogUtils.getLogger().info("TMU prices loaded: {} items ({} upstream references including Fragmentite)",
-                prices.size(), references.size());
+        LogUtils.getLogger().info("TMU prices loaded: {} items ({} fixed references, {} live ProjectE values)",
+                prices.size(), references.size(), live.size());
     }
 
     static void applyOverrides(JsonObject overrides, Map<Item, BigDecimal> references) {
@@ -154,9 +176,8 @@ public final class Prices {
     }
 
     private static boolean supportedRecipe(Recipe<?> recipe) {
-        return recipe.getId().getNamespace().equals("minecraft")
-                && (recipe instanceof ShapedRecipe || recipe instanceof ShapelessRecipe
-                    || recipe instanceof AbstractCookingRecipe || recipe instanceof StonecutterRecipe);
+        return recipe instanceof ShapedRecipe || recipe instanceof ShapelessRecipe
+                || recipe instanceof AbstractCookingRecipe || recipe instanceof StonecutterRecipe;
     }
 
     private static BigDecimal recipeCost(Recipe<?> recipe, Map<Item, BigDecimal> known) {

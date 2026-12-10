@@ -28,5 +28,6 @@
   "tooltip.tmu.return": "Redemption value: %s TMU",
   "tooltip.tmu.unavailable": "Not transmutable",
   "screen.tmu.favorite.add": "Right-click to favorite",
-  "screen.tmu.favorite.remove": "Favorite — Right-click to remove"
+  "screen.tmu.favorite.remove": "Favorite — Right-click to remove",
+  "screen.tmu.migration_pending": "This block is waiting for room in your output slots or balance. Make room and reopen the block to migrate it."
 }
