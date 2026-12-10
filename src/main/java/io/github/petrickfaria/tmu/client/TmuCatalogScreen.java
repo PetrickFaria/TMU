@@ -16,6 +16,7 @@ final class TmuCatalogScreen extends TmuContainerScreen {
     private static final int GRID_X = 19, GRID_Y = 63;
     private static final int CARD_W = 57, CARD_H = 18, STEP_X = 59, STEP_Y = 19;
     private static final int COLUMNS = 3, PAGE_SIZE = 12;
+    private static final int LOCKED_TEXT = 0xffc8b7ce;
     private final TmuScreen main;
     private final List<PanelButton> filters = new ArrayList<>();
     private final List<PanelButton> cards = new ArrayList<>();
@@ -25,6 +26,11 @@ final class TmuCatalogScreen extends TmuContainerScreen {
     private PanelButton previous;
     private PanelButton next;
     private PanelButton confirm;
+    private Component unlockStatus;
+    private List<PanelButton> modeOptions;
+    private boolean settingsOpen;
+    private int modeFocus;
+    private boolean wasPaidMode;
     private ResourceLocation candidate;
     private String query = "";
     private int sort;
@@ -74,6 +80,16 @@ final class TmuCatalogScreen extends TmuContainerScreen {
         down.tooltip("screen.tmu.desc");
         filters.add(up);
         filters.add(down);
+        var settings = addRenderableWidget(new PanelButton(264, 27, 16, 14,
+                Component.translatable("screen.tmu.catalog_settings"), this::openSettings, () -> settingsOpen, false) {
+            @Override public void renderButton(PoseStack pose, int mouseX, int mouseY, float tick) {
+                drawFace(pose);
+                gear(pose, x + 4, y + 3);
+            }
+        });
+        settings.tooltip("screen.tmu.catalog_settings");
+        filters.add(settings);
+        modeOptions = List.of(modeOption(false, 68), modeOption(true, 104));
 
         cards.clear();
         for (int i = 0; i < PAGE_SIZE; i++) {
@@ -83,17 +99,25 @@ final class TmuCatalogScreen extends TmuContainerScreen {
                     () -> choose(index), () -> isCandidate(index), false) {
                 @Override protected boolean isFavorite() {
                     var entry = at(index);
-                    return entry != null && entry.favorite();
+                    return entry != null && !entry.locked() && entry.favorite();
+                }
+
+                @Override protected boolean isDimmed() {
+                    var entry = at(index);
+                    return entry != null && entry.locked();
                 }
 
                 @Override public void renderButton(PoseStack pose, int mouseX, int mouseY, float tick) {
                     drawFace(pose);
+                    if (isDimmed() && isCandidate(index)) {
+                        outline(pose, this.x, this.y, CARD_W, CARD_H, 0xffbc84d9);
+                    }
                 }
             }));
         }
         previous = button(55, 140, 18, 11, Component.literal("‹"), () -> pageBy(-1), () -> false, false);
         next = button(141, 140, 18, 11, Component.literal("›"), () -> pageBy(1), () -> false, false);
-        confirm = button(209, 115, 65, 17, Component.translatable("screen.tmu.select"),
+        confirm = button(206, 115, 72, 17, Component.translatable("screen.tmu.select"),
                 this::confirm, () -> false, true);
         button(220, 139, 55, 12, Component.translatable("screen.tmu.back"),
                 this::back, () -> false, false);
@@ -123,6 +147,10 @@ final class TmuCatalogScreen extends TmuContainerScreen {
     }
 
     private void updateResults() {
+        if (wasPaidMode != menu.paidDiscovery()) {
+            wasPaidMode = menu.paidDiscovery();
+            page = 0;
+        }
         known = menu.catalog();
         results = Catalog.view(known, query, sort, ascending, locale, entry -> stack(entry).getHoverName().getString());
         page = Math.min(page, totalPages() - 1);
@@ -138,13 +166,31 @@ final class TmuCatalogScreen extends TmuContainerScreen {
     private void updateControls() {
         previous.active = page > 0;
         next.active = page + 1 < totalPages();
-        confirm.active = current() != null;
+        updateConfirm();
         for (int i = 0; i < PAGE_SIZE; i++) {
             var entry = at(i);
             var card = cards.get(i);
             card.visible = entry != null;
             card.active = card.visible;
             if (entry != null) card.setMessage(stack(entry).getHoverName());
+        }
+    }
+
+    private void updateConfirm() {
+        var entry = current();
+        boolean locked = entry != null && entry.locked();
+        confirm.setMessage(locked
+                ? Component.translatable("screen.tmu.unlock", price(entry.cost()))
+                : Component.translatable("screen.tmu.select"));
+        if (locked) {
+            boolean hasRoom = menu.canReceive(entry.id());
+            long deficit = entry.cost() - menu.balance();
+            unlockStatus = !hasRoom ? Component.translatable("screen.tmu.no_output_room")
+                    : deficit > 0 ? Component.translatable("screen.tmu.missing_tmu", price(deficit))
+                    : Component.translatable("screen.tmu.locked");
+            confirm.active = hasRoom && deficit <= 0;
+        } else {
+            confirm.active = entry != null;
         }
     }
 
@@ -161,27 +207,62 @@ final class TmuCatalogScreen extends TmuContainerScreen {
     }
 
     private void confirm() {
-        if (current() != null && menu.request(Packets.Action.SELECT, candidate, 0)) changeView(main);
+        var entry = current();
+        if (!confirm.active || entry == null) return;
+        if (entry.locked()) {
+            menu.requestUnlock(entry);
+        } else if (menu.request(Packets.Action.SELECT, entry.id(), 0)) {
+            changeView(main);
+        }
+    }
+
+    private PanelButton modeOption(boolean paid, int y) {
+        String key = paid ? "screen.tmu.mode_paid" : "screen.tmu.mode_items";
+        return new PanelButton(69, y, 156, 18, Component.translatable(key),
+                () -> chooseMode(paid), () -> menu.paidDiscovery() == paid, false);
+    }
+
+    private void openSettings() {
+        search.setFocus(false);
+        modeFocus = menu.paidDiscovery() ? 1 : 0;
+        settingsOpen = true;
+    }
+
+    private void chooseMode(boolean paid) {
+        if (paid == menu.paidDiscovery() || menu.request(Packets.Action.SET_DISCOVERY_MODE, null, paid ? 1 : 0)) {
+            settingsOpen = false;
+        }
     }
 
     private void back() {
         if (menu.request(Packets.Action.BACK, null, 0)) changeView(main);
     }
 
-    @Override public void onClose() { back(); }
+    @Override public void onClose() {
+        if (settingsOpen) settingsOpen = false;
+        else back();
+    }
 
     @Override protected void containerTick() {
         search.tick();
         if (known != menu.catalog()) updateResults();
+        else updateConfirm();
     }
 
     @Override public boolean mouseClicked(double x, double y, int button) {
+        if (settingsOpen) {
+            if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+                for (var option : modeOptions) if (option.mouseClicked(x, y, button)) return true;
+                if (!isHovering(54, 48, 186, 91, x, y)) settingsOpen = false;
+            }
+            return true;
+        }
         if (!search.isMouseOver(x, y)) search.setFocus(false);
         if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
             for (int i = 0; i < PAGE_SIZE && at(i) != null; i++) {
                 if (!cards.get(i).isMouseOver(x, y)) continue;
                 var entry = at(i);
-                if (menu.request(Packets.Action.TOGGLE_FAVORITE, entry.id(), 0) && !entry.favorite()) {
+                if (!entry.locked() && menu.request(Packets.Action.TOGGLE_FAVORITE, entry.id(), 0) && !entry.favorite()) {
                     page = 0;
                     updateControls();
                 }
@@ -193,6 +274,7 @@ final class TmuCatalogScreen extends TmuContainerScreen {
     }
 
     @Override public boolean mouseReleased(double x, double y, int button) {
+        if (settingsOpen) return true;
         if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT && favoritePressed) {
             favoritePressed = false;
             return true;
@@ -200,7 +282,16 @@ final class TmuCatalogScreen extends TmuContainerScreen {
         return super.mouseReleased(x, y, button);
     }
 
+    @Override public boolean mouseDragged(double x, double y, int button, double dx, double dy) {
+        return settingsOpen || super.mouseDragged(x, y, button, dx, dy);
+    }
+
+    @Override public boolean charTyped(char character, int modifiers) {
+        return settingsOpen || super.charTyped(character, modifiers);
+    }
+
     @Override public boolean mouseScrolled(double x, double y, double amount) {
+        if (settingsOpen) return true;
         if (amount != 0 && isHovering(GRID_X, GRID_Y, STEP_X * COLUMNS, STEP_Y * 4, x, y)) {
             pageBy(amount > 0 ? -1 : 1);
             return true;
@@ -209,6 +300,17 @@ final class TmuCatalogScreen extends TmuContainerScreen {
     }
 
     @Override public boolean keyPressed(int key, int scan, int modifiers) {
+        if (settingsOpen) {
+            switch (key) {
+                case GLFW.GLFW_KEY_ESCAPE -> settingsOpen = false;
+                case GLFW.GLFW_KEY_TAB -> modeFocus = 1 - modeFocus;
+                case GLFW.GLFW_KEY_UP -> modeFocus = 0;
+                case GLFW.GLFW_KEY_DOWN -> modeFocus = 1;
+                case GLFW.GLFW_KEY_ENTER, GLFW.GLFW_KEY_KP_ENTER, GLFW.GLFW_KEY_SPACE -> chooseMode(modeFocus == 1);
+                default -> { }
+            }
+            return true;
+        }
         if (search.isFocused() && key != GLFW.GLFW_KEY_ESCAPE && key != GLFW.GLFW_KEY_TAB) {
             search.keyPressed(key, scan, modifiers);
             return true;
@@ -233,27 +335,87 @@ final class TmuCatalogScreen extends TmuContainerScreen {
                 var entry = at(i);
                 int x = GRID_X + (i % COLUMNS) * STEP_X, y = GRID_Y + (i / COLUMNS) * STEP_Y;
                 var stack = stack(entry);
-                icon(stack, x + 4, y + (CARD_H - 14) / 2, 14);
-                cardText(pose, stack.getHoverName(), x + 21, y);
+                icon(stack, x + 4, y + 2, 14);
+                if (entry.locked()) dimIcon(pose, x + 4, y + 2);
+                cardText(pose, stack.getHoverName(), x + 21, y, entry.locked() ? LOCKED_TEXT : CREAM);
             }
         }
         var entry = current();
         if (entry != null) {
             var stack = stack(entry);
-            icon(stack, 225, 64, 32);
-            fit(pose, stack.getHoverName(), 241, 97, 61, .85f, CREAM, true);
-            fit(pose, price(entry.cost()), 241, 106, 61, .75f, GOLD, true);
+            if (entry.locked()) {
+                icon(stack, 228, 63, 25);
+                lock(pose, 258, 74);
+                fit(pose, stack.getHoverName(), 241, 89, 67, .85f, CREAM, true);
+                fit(pose, price(entry.cost()), 241, 98, 67, .77f, GOLD, true);
+                fit(pose, unlockStatus, 241, 107, 72, .72f, LILAC, true);
+            } else {
+                icon(stack, 225, 64, 32);
+                fit(pose, stack.getHoverName(), 241, 97, 61, .85f, CREAM, true);
+                fit(pose, price(entry.cost()), 241, 106, 61, .75f, GOLD, true);
+            }
         } else {
             fit(pose, Component.translatable("screen.tmu.preview_empty"), 241, 104, 63, .82f, LILAC, true);
         }
         fit(pose, Component.translatable("screen.tmu.page", page + 1, totalPages()), 107, 142, 61, .73f, CREAM, true);
     }
 
-    private void cardText(PoseStack pose, Component name, int x, int y) {
+    private void dimIcon(PoseStack pose, int x, int y) {
+        pose.pushPose();
+        pose.translate(0, 0, 200);
+        fill(pose, x, y, x + 14, y + 14, 0x88272030);
+        lock(pose, x + 9, y + 8);
+        pose.popPose();
+    }
+
+    private static void lock(PoseStack pose, int x, int y) {
+        int color = 0xffd3a95e;
+        fill(pose, x + 1, y, x + 4, y + 1, color);
+        fill(pose, x + 1, y + 1, x + 2, y + 3, color);
+        fill(pose, x + 3, y + 1, x + 4, y + 3, color);
+        fill(pose, x, y + 2, x + 5, y + 5, color);
+        fill(pose, x + 2, y + 3, x + 3, y + 4, 0xff3c2c31);
+    }
+
+    private static void gear(PoseStack pose, int x, int y) {
+        fill(pose, x + 2, y + 2, x + 6, y + 6, GOLD);
+        fill(pose, x + 3, y, x + 5, y + 2, GOLD);
+        fill(pose, x + 3, y + 6, x + 5, y + 8, GOLD);
+        fill(pose, x, y + 3, x + 2, y + 5, GOLD);
+        fill(pose, x + 6, y + 3, x + 8, y + 5, GOLD);
+        fill(pose, x + 3, y + 3, x + 5, y + 5, 0xff2d1c34);
+    }
+
+    private static void outline(PoseStack pose, int x, int y, int w, int h, int color) {
+        fill(pose, x, y, x + w, y + 1, color);
+        fill(pose, x, y + h - 1, x + w, y + h, color);
+        fill(pose, x, y + 1, x + 1, y + h - 1, color);
+        fill(pose, x + w - 1, y + 1, x + w, y + h - 1, color);
+    }
+
+    private void renderSettings(PoseStack pose, int mouseX, int mouseY, float delta) {
+        int x = leftPos;
+        int y = topPos;
+        pose.pushPose();
+        pose.translate(0, 0, 450);
+        fill(pose, x + 10, y + 27, x + 284, y + 151, 0xa5171120);
+        fill(pose, x + 55, y + 51, x + 242, y + 141, 0xd0120c18);
+        fill(pose, x + 54, y + 48, x + 240, y + 139, 0xff30273b);
+        outline(pose, x + 54, y + 48, 186, 91, GOLD);
+        fit(pose, Component.translatable("screen.tmu.discovery_mode"), x + 147, y + 55, 162, .94f, CREAM, true);
+        for (var option : modeOptions) option.render(pose, mouseX, mouseY, delta);
+        var focused = modeOptions.get(modeFocus);
+        outline(pose, focused.x - 1, focused.y - 1, 158, 20, 0xffb794d1);
+        fit(pose, Component.translatable("screen.tmu.mode_items_help"), x + 147, y + 89, 172, .73f, LILAC, true);
+        fit(pose, Component.translatable("screen.tmu.mode_paid_help"), x + 147, y + 125, 172, .73f, LILAC, true);
+        pose.popPose();
+    }
+
+    private void cardText(PoseStack pose, Component name, int x, int y, int color) {
         if (font.width(name) <= 52 || !name.getString().contains(" ")) {
             String text = name.getString();
             if (font.width(text) > 63) text = font.plainSubstrByWidth(text, 57).stripTrailing() + "…";
-            fit(pose, Component.literal(text), x, y + 6, 33, .74f, CREAM, false);
+            fit(pose, Component.literal(text), x, y + 6, 33, .74f, color, false);
             return;
         }
         var lines = font.split(name, 55);
@@ -261,7 +423,7 @@ final class TmuCatalogScreen extends TmuContainerScreen {
         pose.translate(x, y + 3, 0);
         pose.scale(.60f, .60f, 1);
         for (int i = 0; i < Math.min(2, lines.size()); i++) {
-            font.drawShadow(pose, lines.get(i), 0, i * font.lineHeight, CREAM);
+            font.drawShadow(pose, lines.get(i), 0, i * font.lineHeight, color);
         }
         pose.popPose();
     }
@@ -269,12 +431,17 @@ final class TmuCatalogScreen extends TmuContainerScreen {
     @Override public void render(PoseStack pose, int x, int y, float delta) {
         if (known != menu.catalog()) updateResults();
         super.render(pose, x, y, delta);
+        if (settingsOpen) {
+            renderSettings(pose, x, y, delta);
+            return;
+        }
         for (int i = 0; i < PAGE_SIZE && at(i) != null; i++) {
             if (cards.get(i).isMouseOver(x, y)) {
                 var entry = at(i);
                 var item = stack(entry);
                 var lines = new ArrayList<>(getTooltipFromItem(item));
-                String hint = entry.favorite() ? "screen.tmu.favorite.remove" : "screen.tmu.favorite.add";
+                String hint = entry.locked() ? "screen.tmu.locked"
+                        : entry.favorite() ? "screen.tmu.favorite.remove" : "screen.tmu.favorite.add";
                 lines.add(Component.translatable(hint).withStyle(ChatFormatting.GRAY));
                 renderTooltip(pose, lines, item.getTooltipImage(), x, y, item);
                 return;

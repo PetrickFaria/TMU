@@ -1,6 +1,8 @@
 package io.github.petrickfaria.tmu;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
@@ -36,6 +38,7 @@ public final class TmuMenu extends AbstractContainerMenu {
     private long lastRequest;
     private long sentRevision = -1;
     private int sentPriceRevision = -1;
+    private boolean sentFullCatalog;
     private Packets.Snapshot snapshot;
     private int catalogOrder;
 
@@ -138,6 +141,13 @@ public final class TmuMenu extends AbstractContainerMenu {
             case SET_CATALOG_ORDER -> {
                 return catalogOpen && account.setCatalogOrder(request.quantity());
             }
+            case SET_DISCOVERY_MODE -> {
+                if (!catalogOpen || request.quantity() < 0 || request.quantity() > 1) return false;
+                account.setPaidDiscovery(request.quantity() == 1);
+            }
+            case UNLOCK -> {
+                return catalogOpen && account.unlock(request.item(), request.expectedCost());
+            }
             case ORDER -> {
                 if (catalogOpen || request.item() == null || !request.item().equals(account.selection())) return false;
                 return account.produce(request.item(), request.quantity()) > 0;
@@ -150,15 +160,43 @@ public final class TmuMenu extends AbstractContainerMenu {
         super.broadcastChanges();
         if (machine == null || !(owner instanceof ServerPlayer player) || !stillValid(player)) return;
         ResourceLocation selected = account.selection();
-        if (account.revision() == sentRevision && Prices.revision() == sentPriceRevision) return;
-        List<Packets.Entry> catalog = account.discoveries().stream()
-                .map(id -> new Packets.Entry(id, Prices.price(id), account.isFavorite(id)))
-                .filter(entry -> entry.cost() > 0).toList();
-        Packets.send(player, new Packets.Snapshot(containerId, session, account.balance(), selected, account.catalogOrder(), catalog));
+        boolean fullCatalog = catalogOpen && account.paidDiscovery();
+        if (account.revision() == sentRevision && Prices.revision() == sentPriceRevision
+                && fullCatalog == sentFullCatalog) return;
+        Packets.send(player, new Packets.Snapshot(containerId, session, account.balance(), selected, account.catalogOrder(),
+                account.paidDiscovery(), catalogEntries()));
         sentRevision = account.revision();
         sentPriceRevision = Prices.revision();
+        sentFullCatalog = fullCatalog;
     }
 
+    List<Packets.Entry> catalogEntries() {
+        var entries = new ArrayList<Packets.Entry>();
+        for (var id : account.discoveries()) {
+            long cost = Prices.price(id);
+            if (cost > 0) entries.add(new Packets.Entry(id, cost, account.isFavorite(id)));
+        }
+        if (catalogOpen && account.paidDiscovery()) {
+            Prices.unlockPrices().entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(price -> {
+                if (!account.isUnlocked(price.getKey())) {
+                    entries.add(new Packets.Entry(price.getKey(), price.getValue(), false, true));
+                }
+            });
+        }
+        return List.copyOf(entries);
+    }
+
+    public boolean canReceive(ResourceLocation id) {
+        var exemplar = TmuAccount.generatedStack(id);
+        if (exemplar.isEmpty()) return false;
+        for (int i = 1; i <= TmuAccount.OUTPUTS; i++) {
+            var slot = getSlot(i);
+            if (TmuAccount.room(exemplar, slot.getItem(), slot.getMaxStackSize(exemplar)) > 0) return true;
+        }
+        return false;
+    }
+
+    public boolean paidDiscovery() { return snapshot != null && snapshot.paidDiscovery(); }
     public long balance() { return snapshot == null ? 0 : snapshot.balance(); }
     public ResourceLocation selection() { return snapshot == null ? null : snapshot.selected(); }
     public List<Packets.Entry> catalog() { return snapshot == null ? List.of() : snapshot.catalog(); }
@@ -166,6 +204,13 @@ public final class TmuMenu extends AbstractContainerMenu {
     public void snapshot(Packets.Snapshot update) {
         if (snapshot == null) catalogOrder = update.catalogOrder();
         if (snapshot == null || snapshot.session().equals(update.session())) snapshot = update;
+    }
+
+    public void requestUnlock(Packets.Entry entry) {
+        if (snapshot != null && entry.locked()) {
+            Packets.request(new Packets.Request(containerId, snapshot.session(), ++lastRequest,
+                    Packets.Action.UNLOCK, entry.id(), 0, entry.cost()));
+        }
     }
 
     public boolean request(Packets.Action action, ResourceLocation item, int quantity) {

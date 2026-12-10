@@ -29,5 +29,15 @@
   "tooltip.tmu.unavailable": "Não transmutável",
   "screen.tmu.favorite.add": "Clique direito para favoritar",
   "screen.tmu.favorite.remove": "Favorito — Clique direito para remover",
-  "screen.tmu.migration_pending": "A migração deste bloco aguarda espaço nas saídas ou no saldo. Libere espaço e abra o bloco novamente."
+  "screen.tmu.migration_pending": "A migração deste bloco aguarda espaço nas saídas ou no saldo. Libere espaço e abra o bloco novamente.",
+  "screen.tmu.catalog_settings": "Configurações do Catálogo",
+  "screen.tmu.discovery_mode": "Modo de Descoberta",
+  "screen.tmu.mode_items": "Descoberta por Itens",
+  "screen.tmu.mode_items_help": "Descubra novos itens inserindo-os no TMU.",
+  "screen.tmu.mode_paid": "Desbloqueio por TMU",
+  "screen.tmu.mode_paid_help": "Gaste saldo TMU para desbloquear e receber uma unidade.",
+  "screen.tmu.unlock": "Desbloquear — %s",
+  "screen.tmu.locked": "Bloqueado",
+  "screen.tmu.missing_tmu": "Faltam %s",
+  "screen.tmu.no_output_room": "Sem espaço nos slots de saída"
 }

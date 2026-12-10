@@ -1,10 +1,10 @@
 # Transmutação Universal
 
-Mod 1.4.2 para **Minecraft Java 1.19.2**, **Forge 43.5.0** e **Java 17**.
+Mod 1.5.0 para **Minecraft Java 1.19.2**, **Forge 43.5.0** e **Java 17**.
 
 ## Instalação e uso
 
-Coloque `tmu-1.4.2.jar` em `mods/` no cliente e no servidor Forge. O ProjectE é opcional. Quando instalado no servidor, o TMU também usa o EMC de itens registrados que ainda precisam de uma referência.
+Coloque `tmu-1.5.0.jar` em `mods/` no cliente e no servidor Forge. O ProjectE é opcional. Quando instalado no servidor, o TMU também usa o EMC de itens registrados que ainda precisam de uma referência.
 
 Monte o TMU com quatro blocos de obsidiana, duas barras de ouro, dois pós de redstone e um fragmento de ametista na seguinte configuração.
 
@@ -15,6 +15,10 @@ obsidiana  obsidiana   obsidiana
 ```
 
 Clique com o botão direito no bloco. Insira uma pilha no slot esquerdo ou use Shift + clique no inventário ou na hotbar para descobrir o item e creditar seu valor. Clique no cartão central para abrir o catálogo. Clique no item desejado e confirme em **Selecionar**. Use **Voltar** para manter a escolha anterior. Clique com o botão direito no catálogo para favoritar ou desfavoritar um item. Seus favoritos aparecem primeiro em qualquer ordenação. Saldo, seleção, descobertas, favoritos, ordenação e as cinco saídas acompanham seu jogador em qualquer terminal, inclusive entre dimensões. Na tela principal, escolha 1, 5, 10, 25, 50 ou **Tudo**. A barra dourada completa um ciclo a cada 1.000 TMU e o número mostra seu saldo total. A produção preenche primeiro as pilhas compatíveis nas cinco saídas. Funis não movem itens diretamente para dentro ou para fora do TMU.
+
+Na engrenagem do catálogo, escolha **Descoberta por Itens** ou **Desbloqueio por TMU**. No modo padrão, aparecem somente os itens liberados. No modo alternativo, os itens comercializáveis ainda bloqueados aparecem esmaecidos. Clicar em **Desbloquear** cobra o preço normal de uma unidade e entrega essa unidade nas saídas, com a marca de procedência. O botão exige saldo e espaço para a entrega. Depois do desbloqueio, use **Selecionar** para escolher o item para novas gerações.
+
+Os dois modos compartilham o mesmo registro de itens liberados. Depósitos válidos ensinam itens em qualquer modo. Trocar de modo preserva a seleção, a ordem de descoberta e os favoritos. A preferência também é salva na conta por UUID do jogador.
 
 A Fragmentita custa 50 TMU e aparece na aba criativa Transmutação Universal. Ela é um colecionável sem efeitos ou receita própria.
 
@@ -47,4 +51,4 @@ Use o checkout existente e execute com Java 17.
 ./gradlew runClient
 ```
 
-O JAR reobfuscado fica em `build/libs/tmu-1.4.2.jar`. O workflow do GitHub Actions compila, roda os GameTests e publica o JAR como artefato do commit.
+O JAR reobfuscado fica em `build/libs/tmu-1.5.0.jar`. O workflow do GitHub Actions compila, roda os GameTests e publica o JAR como artefato do commit.

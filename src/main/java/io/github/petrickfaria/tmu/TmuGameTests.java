@@ -30,6 +30,7 @@ public final class TmuGameTests {
     static void register(RegisterGameTestsEvent event) {
         event.register(TmuGameTests.class);
         event.register(TmuGeneratedGameTests.class);
+        event.register(TmuDiscoveryGameTests.class);
     }
 
     @GameTest(template = "empty")
@@ -135,14 +136,21 @@ public final class TmuGameTests {
         check(BalanceCycle.fill(Long.MAX_VALUE) > 0 && BalanceCycle.fill(Long.MAX_VALUE) <= 1,
                 "Large balance overflow");
         var id = java.util.UUID.randomUUID();
-        var snapshot = new Packets.Snapshot(4, id, Long.MAX_VALUE, DIRT, 3, List.of(new Packets.Entry(DIRT, 16, true)));
+        var snapshot = new Packets.Snapshot(4, id, Long.MAX_VALUE, DIRT, 3, true,
+                List.of(new Packets.Entry(DIRT, 16, true), new Packets.Entry(FRAG, 800, false, true)));
         var request = new Packets.Request(4, id, 3, Packets.Action.ORDER, DIRT, 5);
+        var unlock = new Packets.Request(4, id, 4, Packets.Action.UNLOCK, FRAG, 0, 800);
+        var mode = new Packets.Request(4, id, 5, Packets.Action.SET_DISCOVERY_MODE, null, 1);
         var buffer = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
         try {
             snapshot.write(buffer);
             check(snapshot.equals(Packets.Snapshot.read(buffer)), "Snapshot lost balance, selection or catalog");
             request.write(buffer);
             check(request.equals(Packets.Request.read(buffer)), "Request lost session, selection or amount");
+            unlock.write(buffer);
+            check(unlock.equals(Packets.Request.read(buffer)), "Unlock lost its item or quoted cost");
+            mode.write(buffer);
+            check(mode.equals(Packets.Request.read(buffer)), "Discovery mode did not survive the wire format");
         } finally {
             buffer.release();
         }

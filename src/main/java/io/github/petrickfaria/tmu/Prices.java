@@ -17,6 +17,8 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
+import net.minecraft.world.item.DebugStickItem;
+import net.minecraft.world.item.GameMasterBlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -32,17 +34,31 @@ public final class Prices {
     public static final int UNITS_PER_TMU = 16;
     public static final String GENERATED = "tmu_generated";
     private static Map<ResourceLocation, Long> prices = Map.of();
+    private static Map<ResourceLocation, Long> unlockPrices = Map.of();
     private static int revision;
 
     private Prices() {}
 
-    static void reset() { prices = Map.of(); revision++; }
+    static void reset() {
+        prices = Map.of();
+        unlockPrices = Map.of();
+        revision++;
+    }
     static int revision() { return revision; }
     static long price(ResourceLocation id) { return prices.getOrDefault(id, 0L); }
     public static boolean generated(ItemStack stack) {
         return stack.hasTag() && stack.getTag().getBoolean(GENERATED);
     }
     static Map<ResourceLocation, Long> table() { return prices; }
+    static Map<ResourceLocation, Long> unlockPrices() { return unlockPrices; }
+    static long unlockPrice(ResourceLocation id) { return id == null ? 0 : unlockPrices.getOrDefault(id, 0L); }
+
+    static boolean commercialItem(Item item) {
+        return item != null && !(item instanceof GameMasterBlockItem) && !(item instanceof DebugStickItem)
+                && item != Items.BARRIER && item != Items.LIGHT && item != Items.STRUCTURE_VOID
+                && item != Items.KNOWLEDGE_BOOK && item != Items.COMMAND_BLOCK_MINECART
+                && supportedStack(new ItemStack(item));
+    }
 
     static long redemption(ItemStack stack) {
         return redemption(stack, price(ForgeRegistries.ITEMS.getKey(stack.getItem())));
@@ -146,11 +162,16 @@ public final class Prices {
         }
 
         var resolved = new HashMap<ResourceLocation, Long>();
+        var forUnlock = new HashMap<ResourceLocation, Long>();
         derived.forEach((item, raw) -> {
             long units = quantize(raw);
-            if (units > 0) resolved.put(ForgeRegistries.ITEMS.getKey(item), units);
+            if (units <= 0) return;
+            var id = ForgeRegistries.ITEMS.getKey(item);
+            resolved.put(id, units);
+            if (commercialItem(item)) forUnlock.put(id, units);
         });
         prices = Map.copyOf(resolved);
+        unlockPrices = Map.copyOf(forUnlock);
         revision++;
         LogUtils.getLogger().info("TMU prices loaded: {} items ({} fixed references, {} live ProjectE values)",
                 prices.size(), references.size(), live.size());

@@ -132,9 +132,10 @@ abstract class TmuContainerScreen extends AbstractContainerScreen<TmuMenu> {
         }
 
         protected boolean isFavorite() { return false; }
+        protected boolean isDimmed() { return false; }
 
         protected void drawFace(PoseStack pose) {
-            int row = !active ? 54 : selected.getAsBoolean() ? 18 : isHoveredOrFocused() || accent ? 36 : 0;
+            int row = !active || isDimmed() ? 54 : selected.getAsBoolean() ? 18 : isHoveredOrFocused() || accent ? 36 : 0;
             if (active && isFavorite()) row = selected.getAsBoolean() ? 90 : 72;
             RenderSystem.setShaderColor(1, 1, 1, 1);
             RenderSystem.setShaderTexture(0, BUTTONS);

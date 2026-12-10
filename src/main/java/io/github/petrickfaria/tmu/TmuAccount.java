@@ -20,6 +20,7 @@ final class TmuAccount {
     private long revision;
     private ResourceLocation selected;
     private int catalogOrder;
+    private boolean paidDiscovery;
     private final LinkedHashSet<ResourceLocation> discoveries = new LinkedHashSet<>();
     private final LinkedHashSet<ResourceLocation> favorites = new LinkedHashSet<>();
     private final SimpleContainer output = new SimpleContainer(OUTPUTS) {
@@ -31,6 +32,14 @@ final class TmuAccount {
     long balance() { return balance; }
     long revision() { return revision; }
     int catalogOrder() { return catalogOrder; }
+    boolean paidDiscovery() { return paidDiscovery; }
+
+    void setPaidDiscovery(boolean enabled) {
+        if (paidDiscovery != enabled) {
+            paidDiscovery = enabled;
+            changed();
+        }
+    }
 
     boolean setCatalogOrder(int order) {
         if (order < 0 || order >= 6) return false;
@@ -42,6 +51,7 @@ final class TmuAccount {
     }
 
     List<ResourceLocation> discoveries() { return List.copyOf(discoveries); }
+    boolean isUnlocked(ResourceLocation item) { return discoveries.contains(item); }
     boolean isFavorite(ResourceLocation item) { return favorites.contains(item); }
 
     boolean toggleFavorite(ResourceLocation item) {
@@ -71,7 +81,8 @@ final class TmuAccount {
     }
     SimpleContainer output() { return output; }
     boolean hasContents() {
-        return balance != 0 || selected != null || catalogOrder != 0 || !discoveries.isEmpty() || !output.isEmpty();
+        return balance != 0 || selected != null || catalogOrder != 0 || paidDiscovery
+                || !discoveries.isEmpty() || !output.isEmpty();
     }
 
     boolean merge(TmuAccount previous) {
@@ -104,22 +115,50 @@ final class TmuAccount {
         return true;
     }
 
+    boolean unlock(ResourceLocation id, long expectedCost) {
+        if (!paidDiscovery || isUnlocked(id)) return false;
+        long cost = Prices.unlockPrice(id);
+        if (cost <= 0 || cost != expectedCost || purchase(id, cost, 1) != 1) return false;
+        discoveries.add(id);
+        changed();
+        return true;
+    }
+
     int produce(ResourceLocation id, int button) {
-        if (!discoveries.contains(id) || button < 0 || button >= TmuMenu.QUANTITIES.length) return 0;
+        if (!isUnlocked(id) || button < 0 || button >= TmuMenu.QUANTITIES.length) return 0;
         long cost = Prices.price(id);
+        if (cost <= 0) return 0;
+        int fulfilled = purchase(id, cost, TmuMenu.QUANTITIES[button]);
+        if (fulfilled > 0) changed();
+        return fulfilled;
+    }
+
+    static ItemStack generatedStack(ResourceLocation id) {
         var item = ForgeRegistries.ITEMS.getValue(id);
-        if (cost <= 0 || item == null) return 0;
-        ItemStack exemplar = new ItemStack(item);
-        exemplar.getOrCreateTag().putBoolean(Prices.GENERATED, true);
-        int remaining = (int) Math.min(balance / cost, TmuMenu.QUANTITIES[button]);
+        if (item == null) return ItemStack.EMPTY;
+        ItemStack stack = new ItemStack(item);
+        if (!stack.isEmpty()) stack.getOrCreateTag().putBoolean(Prices.GENERATED, true);
+        return stack;
+    }
+
+    static int room(ItemStack exemplar, ItemStack current, int slotLimit) {
+        if (!current.isEmpty() && !ItemStack.isSameItemSameTags(current, exemplar)) return 0;
+        return Math.max(0, Math.min(exemplar.getMaxStackSize(), slotLimit) - current.getCount());
+    }
+
+    // Called only on the server thread. Deliver to the existing output before updating the account.
+    private int purchase(ResourceLocation id, long cost, int quantity) {
+        if (balance < cost) return 0;
+        ItemStack exemplar = generatedStack(id);
+        if (exemplar.isEmpty()) return 0;
+        int remaining = (int) Math.min(balance / cost, quantity);
         int fulfilled = 0;
         for (int pass = 0; pass < 2 && remaining > 0; pass++) {
             for (int slot = 0; slot < OUTPUTS && remaining > 0; slot++) {
                 ItemStack current = output.getItem(slot);
-                if (pass == 0 ? current.isEmpty() || !ItemStack.isSameItemSameTags(current, exemplar) : !current.isEmpty()) continue;
-                int room = Math.min(exemplar.getMaxStackSize(), output.getMaxStackSize()) - current.getCount();
-                int added = Math.min(room, remaining);
-                if (added <= 0) continue;
+                if (current.isEmpty() != (pass == 1)) continue;
+                int added = Math.min(room(exemplar, current, output.getMaxStackSize()), remaining);
+                if (added == 0) continue;
                 ItemStack replacement = exemplar.copy();
                 replacement.setCount(current.getCount() + added);
                 output.setItem(slot, replacement);
@@ -127,10 +166,7 @@ final class TmuAccount {
                 remaining -= added;
             }
         }
-        if (fulfilled > 0) {
-            balance -= cost * fulfilled;
-            changed();
-        }
+        balance -= cost * fulfilled;
         return fulfilled;
     }
 
@@ -142,6 +178,7 @@ final class TmuAccount {
     CompoundTag save(CompoundTag tag) {
         tag.putLong("Balance", balance);
         if (catalogOrder != 0) tag.putInt("CatalogOrder", catalogOrder);
+        if (paidDiscovery) tag.putBoolean("PaidDiscovery", true);
         ListTag found = new ListTag();
         discoveries.forEach(id -> found.add(StringTag.valueOf(id.toString())));
         tag.put("Discoveries", found);
@@ -158,6 +195,7 @@ final class TmuAccount {
         balance = Math.max(0, tag.getLong("Balance"));
         int order = tag.getInt("CatalogOrder");
         catalogOrder = order >= 0 && order < 6 ? order : 0;
+        paidDiscovery = tag.getBoolean("PaidDiscovery");
         discoveries.clear();
         for (Tag value : tag.getList("Discoveries", Tag.TAG_STRING)) {
             ResourceLocation id = ResourceLocation.tryParse(value.getAsString());

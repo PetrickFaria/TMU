@@ -29,5 +29,15 @@
   "tooltip.tmu.unavailable": "Not transmutable",
   "screen.tmu.favorite.add": "Right-click to favorite",
   "screen.tmu.favorite.remove": "Favorite — Right-click to remove",
-  "screen.tmu.migration_pending": "This block is waiting for room in your output slots or balance. Make room and reopen the block to migrate it."
+  "screen.tmu.migration_pending": "This block is waiting for room in your output slots or balance. Make room and reopen the block to migrate it.",
+  "screen.tmu.catalog_settings": "Catalog Settings",
+  "screen.tmu.discovery_mode": "Discovery Mode",
+  "screen.tmu.mode_items": "Item Discovery",
+  "screen.tmu.mode_items_help": "Discover new items by inserting them into the TMU.",
+  "screen.tmu.mode_paid": "Unlock with TMU",
+  "screen.tmu.mode_paid_help": "Spend your TMU balance to unlock and receive one item.",
+  "screen.tmu.unlock": "Unlock — %s",
+  "screen.tmu.locked": "Locked",
+  "screen.tmu.missing_tmu": "Need %s more",
+  "screen.tmu.no_output_room": "No space in output slots"
 }

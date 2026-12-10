@@ -28,18 +28,20 @@ public final class Catalog {
                 matching.add(new NamedEntry(entry, label, matching.size()));
             }
         }
-        Comparator<NamedEntry> order;
-        if (sort == 0) {
-            var collator = Collator.getInstance(locale);
-            collator.setStrength(Collator.PRIMARY);
-            order = Comparator.comparing(NamedEntry::name, collator);
-        } else if (sort == 1) {
-            order = Comparator.comparingLong(item -> item.entry().cost());
-        } else {
-            order = Comparator.comparingInt(NamedEntry::discoveryOrder);
-        }
-        matching.sort(Comparator.comparing((NamedEntry item) -> !item.entry().favorite())
-                .thenComparing(ascending ? order : order.reversed()));
+        var collator = Collator.getInstance(locale);
+        collator.setStrength(Collator.PRIMARY);
+        Comparator<NamedEntry> byName = Comparator.comparing(NamedEntry::name, collator);
+        Comparator<NamedEntry> byNameAndId = byName.thenComparing(item -> item.entry().id());
+        Comparator<NamedEntry> order = switch (sort) {
+            case 0 -> byName;
+            case 1 -> Comparator.comparingLong(item -> item.entry().cost());
+            default -> (left, right) -> left.entry().locked()
+                    ? byNameAndId.compare(left, right)
+                    : Integer.compare(left.discoveryOrder(), right.discoveryOrder());
+        };
+        Comparator<NamedEntry> groups = Comparator.comparing(item -> !item.entry().favorite());
+        if (sort == 2) groups = groups.thenComparing(item -> item.entry().locked());
+        matching.sort(groups.thenComparing(ascending ? order : order.reversed()));
         return matching.stream().map(NamedEntry::entry).toList();
     }
 
