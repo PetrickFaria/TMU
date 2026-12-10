@@ -11,7 +11,7 @@
   "screen.tmu.all": "Tudo",
   "screen.tmu.price": "%s TMU",
   "screen.tmu.empty": "Nenhum item encontrado",
-  "tooltip.tmu.restricted": "Reservado para o TMU: transformações bloqueadas",
+  "tooltip.tmu.generated": "Gerado pelo TMU",
   "screen.tmu.input": "Item de entrada",
   "screen.tmu.output": "Itens gerados",
   "screen.tmu.no_selection": "Nenhum item selecionado",

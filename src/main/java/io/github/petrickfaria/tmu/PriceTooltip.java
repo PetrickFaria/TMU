@@ -14,7 +14,7 @@ public final class PriceTooltip {
     private static final String VALUE = "tooltip.tmu.value";
     private static final String RETURN = "tooltip.tmu.return";
     private static final String UNAVAILABLE = "tooltip.tmu.unavailable";
-    private static final String RESTRICTED = "tooltip.tmu.restricted";
+    private static final String GENERATED = "tooltip.tmu.generated";
 
     private PriceTooltip() {}
 
@@ -30,7 +30,7 @@ public final class PriceTooltip {
         } else if (generated || returned != base) {
             add(lines, RETURN, Component.translatable(RETURN, Prices.format(returned, locale)).withStyle(ChatFormatting.LIGHT_PURPLE));
         }
-        if (generated) add(lines, RESTRICTED, Component.translatable(RESTRICTED).withStyle(ChatFormatting.GRAY));
+        if (generated) add(lines, GENERATED, Component.translatable(GENERATED).withStyle(ChatFormatting.GRAY));
     }
 
     private static void add(List<Component> lines, String key, Component line) {

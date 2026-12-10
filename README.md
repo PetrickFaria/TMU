@@ -1,10 +1,10 @@
 # Transmutação Universal
 
-Mod 1.4.1 para **Minecraft Java 1.19.2**, **Forge 43.5.0** e **Java 17**.
+Mod 1.4.2 para **Minecraft Java 1.19.2**, **Forge 43.5.0** e **Java 17**.
 
 ## Instalação e uso
 
-Coloque `tmu-1.4.1.jar` em `mods/` no cliente e no servidor Forge. O ProjectE é opcional. Quando instalado no servidor, o TMU também usa o EMC de itens registrados que ainda precisam de uma referência.
+Coloque `tmu-1.4.2.jar` em `mods/` no cliente e no servidor Forge. O ProjectE é opcional. Quando instalado no servidor, o TMU também usa o EMC de itens registrados que ainda precisam de uma referência.
 
 Monte o TMU com quatro blocos de obsidiana, duas barras de ouro, dois pós de redstone e um fragmento de ametista na seguinte configuração.
 
@@ -31,7 +31,7 @@ A conta e o registro de cada transferência ficam juntos no arquivo `data/tmu_pl
 
 - O preço unitário aparece no tooltip. Para ferramentas com desgaste, o retorno é proporcional à durabilidade restante e arredondado para baixo ao quarto de TMU. Itens com encantamentos, dados personalizados ou capacidades Forge serializadas permanecem na pilha. Baldes cheios e mapas preenchidos mantêm a proteção contra perda de conteúdo. Valores que dependem de NBT, como encantamentos ou variantes de poções, não são usados como preço-base do item registrado.
 - O Bloco de Grama usa a conversão do ProjectE de duas Terras. O Ferro Bruto usa a equivalência de sua receita vanilla de fundição, uma unidade para uma barra, sem o custo do combustível.
-- Itens produzidos custam 100% e devolvem 75%. A marca acompanha as pilhas. Para evitar que o item perca a marca, a regra conservadora bloqueia colocação, uso pelo botão direito, receitas, combustíveis de fornalha, poções, alterações em estações vanilla, trocas com aldeões e escambo com piglins. Dispensadores ejetam pilhas marcadas como itens. A proteção foi desenvolvida para o Minecraft/Forge especificado. Máquinas de outros mods que manipulem NBT ou contornem os mecanismos vanilla precisam de integração específica.
+- Itens produzidos custam 100% e devolvem 75% quando a pilha marcada é depositada no TMU. A marca persiste em cópias, ao dividir pilhas e ao salvar o inventário. Itens marcados podem ser usados nas mesmas interações e receitas dos equivalentes vanilla. Quando o jogo consome a pilha e cria outra, como ao fabricar ou recolher um bloco quebrado, a marca não é transferida ao novo item.
 
 ## Preços personalizados
 
@@ -47,4 +47,4 @@ Use o checkout existente e execute com Java 17.
 ./gradlew runClient
 ```
 
-O JAR reobfuscado fica em `build/libs/tmu-1.4.1.jar`. O workflow do GitHub Actions compila, roda os GameTests e publica o JAR como artefato do commit.
+O JAR reobfuscado fica em `build/libs/tmu-1.4.2.jar`. O workflow do GitHub Actions compila, roda os GameTests e publica o JAR como artefato do commit.

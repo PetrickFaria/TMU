@@ -8,12 +8,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.crafting.RecipeType;
-import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraftforge.common.capabilities.ForgeCapabilities;
@@ -32,6 +29,7 @@ public final class TmuGameTests {
 
     static void register(RegisterGameTestsEvent event) {
         event.register(TmuGameTests.class);
+        event.register(TmuGeneratedGameTests.class);
     }
 
     @GameTest(template = "empty")
@@ -259,36 +257,6 @@ public final class TmuGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void antiLaundering(GameTestHelper test) {
-        var recipes = test.getLevel().getRecipeManager();
-        var log = new ItemStack(Items.OAK_LOG);
-        var recipeInput = new net.minecraft.world.inventory.CraftingContainer(
-                new net.minecraft.world.inventory.AbstractContainerMenu(null, 0) {
-                    @Override public boolean stillValid(net.minecraft.world.entity.player.Player player) { return true; }
-                    @Override public ItemStack quickMoveStack(net.minecraft.world.entity.player.Player player, int slot) {
-                        return ItemStack.EMPTY;
-                    }
-                }, 2, 2);
-        recipeInput.setItem(0, log);
-        check(recipes.getRecipeFor(RecipeType.CRAFTING, recipeInput, test.getLevel()).isPresent(), "Baseline crafting unavailable");
-        log.getOrCreateTag().putBoolean(Prices.GENERATED, true);
-        check(recipes.getRecipeFor(RecipeType.CRAFTING, recipeInput, test.getLevel()).isEmpty(), "Generated log launders into planks");
-
-        var ore = new ItemStack(Items.RAW_IRON);
-        var furnace = new SimpleContainer(ore);
-        check(recipes.getRecipeFor(RecipeType.SMELTING, furnace, test.getLevel(), null).isPresent(), "Baseline smelting unavailable");
-        ore.getOrCreateTag().putBoolean(Prices.GENERATED, true);
-        check(recipes.getRecipeFor(RecipeType.SMELTING, furnace, test.getLevel(), null).isEmpty(), "Cached smelting laundered ore");
-
-        var emerald = new ItemStack(Items.EMERALD);
-        var offer = new MerchantOffer(new ItemStack(Items.EMERALD), new ItemStack(Items.BREAD), 12, 0, .1f);
-        check(offer.satisfiedBy(emerald, ItemStack.EMPTY), "Baseline trade unavailable");
-        emerald.getOrCreateTag().putBoolean(Prices.GENERATED, true);
-        check(!offer.satisfiedBy(emerald, ItemStack.EMPTY), "Generated currency accepted");
-        test.succeed();
-    }
-
-    @GameTest(template = "empty")
     public static void priceAndCatalogRules(GameTestHelper test) {
         int[][] cases = {{1,1},{8,8},{32,30},{64,65},{128,130},{256,255},{1024,1025},{8192,8190}};
         for (int[] row : cases) check(Prices.quantize(BigDecimal.valueOf(row[0])) == row[1] * 16, "Bad rounding");
@@ -422,7 +390,9 @@ public final class TmuGameTests {
         var locale = Locale.forLanguageTag("pt-BR");
         PriceTooltip.append(lines, sample, cost, locale);
         PriceTooltip.append(lines, sample, cost, locale);
-        check(lines.size() == 4 && lines.get(0) == original, "Tooltip text was duplicated or replaced");
+        check(lines.size() == 4 && lines.get(0) == original
+                && lines.get(3).equals(net.minecraft.network.chat.Component.translatable("tooltip.tmu.generated")
+                        .withStyle(net.minecraft.ChatFormatting.GRAY)), "Tooltip text was duplicated or replaced");
         var price = (net.minecraft.network.chat.contents.TranslatableContents) lines.get(1).getContents();
         var returned = (net.minecraft.network.chat.contents.TranslatableContents) lines.get(2).getContents();
         var value = (net.minecraft.network.chat.Component) price.getArgs()[0];
