@@ -1,5 +1,6 @@
 {
   "block.tmu.transmuter": "Universal Monetary Transmuter",
+  "entity.tmu.arcane_golem": "Arcane Golem",
   "item.tmu.fragmentite": "Fragmentite",
   "itemGroup.tmu": "Universal Transmutation",
   "screen.tmu.search": "Search items",

@@ -100,7 +100,7 @@ public final class TmuBlock extends BaseEntityBlock {
 
     @Override public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state,
                                                                            BlockEntityType<T> type) {
-        if (!level.isClientSide) return null;
+        if (!level.isClientSide) return createTickerHelper(type, Tmu.ENTITY.get(), ArcaneTransformation::tick);
         return DistExecutor.unsafeCallWhenOn(Dist.CLIENT, () -> () ->
                 createTickerHelper(type, Tmu.ENTITY.get(), CrystalEffects::emit));
     }

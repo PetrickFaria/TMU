@@ -1,10 +1,10 @@
 # Transmutação Universal
 
-Mod 1.6.0 para **Minecraft Java 1.19.2**, **Forge 43.5.0** e **Java 17**.
+Mod 1.7.0 para **Minecraft Java 1.19.2**, **Forge 43.5.0** e **Java 17**.
 
 ## Instalação e uso
 
-Coloque `tmu-1.6.0.jar` em `mods/` no cliente e no servidor Forge. O ProjectE é opcional. Quando instalado no servidor, o TMU também usa o EMC de itens registrados que ainda precisam de uma referência.
+Coloque `tmu-1.7.0.jar` em `mods/` no cliente e no servidor Forge. O ProjectE é opcional. Quando instalado no servidor, o TMU também usa o EMC de itens registrados que ainda precisam de uma referência.
 
 Monte o TMU com quatro blocos de obsidiana, duas barras de ouro, dois pós de redstone e um fragmento de ametista na seguinte configuração.
 
@@ -18,11 +18,17 @@ Clique com o botão direito no bloco. Insira uma pilha no slot esquerdo ou use S
 
 Na engrenagem do catálogo, escolha **Descoberta por Itens** ou **Desbloqueio por TMU**. No modo padrão, aparecem somente os itens liberados. No modo alternativo, os itens comercializáveis ainda bloqueados aparecem esmaecidos. Clicar em **Desbloquear** cobra o preço normal de uma unidade e entrega essa unidade nas saídas, com a marca de procedência. O botão exige saldo e espaço para a entrega. Depois do desbloqueio, use **Selecionar** para escolher o item para novas gerações.
 
-Os dois modos compartilham o mesmo registro de itens liberados. Depósitos válidos ensinam itens em qualquer modo. Trocar de modo preserva a seleção, a ordem de descoberta e os favoritos. A preferência também é salva na conta por UUID do jogador.
+Os dois modos compartilham o mesmo registro de itens liberados. Em **Desbloqueio por TMU**, depósitos creditam saldo e o item fica bloqueado até a confirmação no catálogo. Trocar de modo preserva a seleção, a ordem de descoberta e os favoritos. A preferência também é salva na conta por UUID do jogador.
 
 A Fragmentita custa 50 TMU e aparece na aba criativa Transmutação Universal. Ela é um colecionável sem efeitos ou receita própria.
 
-O cristal acima de qualquer TMU reflete o saldo inteiro de quem está olhando. Ele fica âmbar-escuro, imóvel e sem partículas com saldo zero. Conforme o saldo sobe, o cristal clareia, gira mais rápido e emite mais partículas, até o limite visual de 1.000.000 TMU. O servidor envia o saldo ao dono da conta quando ele entra ou quando o valor inteiro muda. Cada cliente calcula a animação e respeita sua configuração de partículas.
+O cristal acima de qualquer TMU reflete o saldo inteiro de quem está olhando. Ele fica âmbar-escuro, imóvel e sem partículas com saldo zero. O brilho, a rotação e as partículas evoluem suavemente pelas cinco faixas de 200.000 TMU. A partir de 1.000.000 TMU o cristal fica dourado e atinge até 900° de rotação por segundo. Cada cliente calcula a animação com o saldo enviado pelo servidor e respeita sua configuração de partículas.
+
+## Golem Arcano
+
+Coloque manualmente uma abóbora esculpida ou uma lanterna de abóbora sobre a estrutura de ferro do golem. Quando o Golem de Ferro estiver a até 7 blocos do centro de um TMU, o servidor poderá transformá-lo em Golem Arcano. Cada transformação bem-sucedida consome **1.000.000 TMU** do jogador que colocou a abóbora. O saldo restante pode financiar outras transformações, e o cristal já reflete o novo saldo. Golems de aldeias, de dispensadores ou sem criador registrado continuam como Golems de Ferro.
+
+A transformação preserva o nome, a posição, a orientação e o criador. A descarga dourada é um efeito visual. O Golem Arcano tem 1.000 pontos de vida, usa o comportamento de proteção do Golem de Ferro e causa cinco vezes o dano de cada golpe antes das reduções do alvo.
 
 ## Atualização de mundos anteriores
 
@@ -54,4 +60,4 @@ Use o checkout existente e execute com Java 17.
 ./gradlew runClient
 ```
 
-O JAR reobfuscado fica em `build/libs/tmu-1.6.0.jar`. O workflow do GitHub Actions compila, roda os GameTests e publica o JAR como artefato do commit.
+O JAR reobfuscado fica em `build/libs/tmu-1.7.0.jar`. O workflow do GitHub Actions compila, roda os GameTests e publica o JAR como artefato do commit.

@@ -28,6 +28,38 @@ public final class TmuDiscoveryGameTests {
     private TmuDiscoveryGameTests() {}
 
     @GameTest(template = "empty")
+    public static void paidDepositsKeepItemsLocked(GameTestHelper test) {
+        var entity = terminal(test, POS);
+        var player = player(test, entity);
+        var account = entity.openAccount(player);
+        var menu = (TmuMenu) entity.createMenu(6, player.getInventory(), player);
+        check(send(menu, player, 1, Packets.Action.OPEN_CATALOG, null, 0)
+                && send(menu, player, 2, Packets.Action.SET_DISCOVERY_MODE, null, 1)
+                && send(menu, player, 3, Packets.Action.BACK, null, 0), "Cannot enable paid discovery");
+        menu.setCarried(new ItemStack(Items.DIRT));
+        menu.clicked(0, 0, ClickType.PICKUP, player);
+        check(menu.getCarried().isEmpty() && account.wholeBalance() == 1 && !account.isUnlocked(DIRT),
+                "Direct deposit unlocked dirt or failed to credit one TMU");
+        check(send(menu, player, 4, Packets.Action.OPEN_CATALOG, null, 0) && entry(menu, DIRT).locked()
+                && unlock(menu, player, 5, DIRT, Prices.UNITS_PER_TMU) && account.wholeBalance() == 0
+                && !entry(menu, DIRT).locked() && account.output().getItem(0).getCount() == 1,
+                "Dirt did not unlock manually for exactly one TMU and one unit");
+        check(send(menu, player, 6, Packets.Action.BACK, null, 0), "Cannot close paid catalog");
+        player.getInventory().setItem(9, new ItemStack(Items.DIAMOND));
+        menu.clicked(TmuMenu.PLAYER_START, 0, ClickType.QUICK_MOVE, player);
+        check(player.getInventory().getItem(9).isEmpty() && !account.isUnlocked(DIAMOND)
+                && account.wholeBalance() == 8190, "Shift-click granted a discovery in paid mode");
+        check(send(menu, player, 7, Packets.Action.OPEN_CATALOG, null, 0)
+                && send(menu, player, 8, Packets.Action.SET_DISCOVERY_MODE, null, 0)
+                && send(menu, player, 9, Packets.Action.BACK, null, 0), "Cannot switch back to traditional discovery");
+        player.getInventory().setItem(9, new ItemStack(Items.DIAMOND));
+        menu.clicked(TmuMenu.PLAYER_START, 0, ClickType.QUICK_MOVE, player);
+        check(account.discoveries().equals(List.of(DIRT, DIAMOND)) && account.wholeBalance() == 16_380,
+                "Traditional deposit or permanent manual unlock was lost");
+        test.succeed();
+    }
+
+    @GameTest(template = "empty")
     public static void depositDiscoveryAndSelection(GameTestHelper test) {
         var entity = terminal(test, POS);
         var player = player(test, entity);

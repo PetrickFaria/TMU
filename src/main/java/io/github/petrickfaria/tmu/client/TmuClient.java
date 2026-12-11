@@ -18,5 +18,6 @@ public final class TmuClient {
     @SubscribeEvent
     public static void renderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerBlockEntityRenderer(Tmu.ENTITY.get(), context -> new CrystalRenderer());
+        event.registerEntityRenderer(Tmu.ARCANE_GOLEM.get(), ArcaneGolemRenderer::new);
     }
 }

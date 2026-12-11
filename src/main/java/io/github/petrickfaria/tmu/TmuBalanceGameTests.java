@@ -26,6 +26,30 @@ public final class TmuBalanceGameTests {
     private TmuBalanceGameTests() {}
 
     @GameTest(template = "empty")
+    public static void crystalBandsDoNotJumpAtThresholds(GameTestHelper test) {
+        for (int band = 1; band <= 5; band++) {
+            long cutoff = 200_000L * band;
+            long below = band == 5 ? cutoff - 1 : cutoff;
+            long above = below + 1;
+            var first = new CrystalMotion();
+            var second = new CrystalMotion();
+            first.setBalance(below);
+            second.setBalance(above);
+            for (int i = 0; i < 50; i++) {
+                first.tick();
+                second.tick();
+            }
+            check(CrystalMotion.stage(below) == band && CrystalMotion.stage(above) == band + 1
+                    && second.intensity(1) > first.intensity(1)
+                    && second.intensity(1) - first.intensity(1) < .00001,
+                    "Crystal had the wrong band or a visual jump at " + cutoff);
+        }
+        check(CrystalMotion.stage(0) == 0 && CrystalMotion.stage(1) == 1 && CrystalMotion.stage(Long.MAX_VALUE) == 6,
+                "Crystal did not cover exactly the intended stages");
+        test.succeed();
+    }
+
+    @GameTest(template = "empty")
     public static void wholeTmuReturns(GameTestHelper test) {
         int[][] cases = {{4, 3}, {10, 8}, {50, 38}, {105, 79}, {255, 191}, {1025, 769}, {4095, 3071}, {8190, 6143}};
         for (int[] pair : cases) {
@@ -110,7 +134,7 @@ public final class TmuBalanceGameTests {
             motion.tick();
             still.tick();
             check(motion.intensity(1) == 1 && motion.particleRate() == .5f
-                    && Math.abs(Mth.wrapDegrees(motion.angle(1) - motion.angle(.5f)) - 4.5f) < .001f,
+                    && Math.abs(Mth.wrapDegrees(motion.angle(1) - motion.angle(.5f)) - 22.5f) < .001f,
                     "Crystal above the cap was stronger, or angle interpolation jumped");
         }
         check(still.intensity(1) == 0 && still.angle(1) == 0 && still.particleRate() == 0,
@@ -120,7 +144,7 @@ public final class TmuBalanceGameTests {
         for (int tick = 0; tick < 50; tick++) {
             motion.tick();
             float delta = Mth.wrapDegrees(motion.angle(1) - motion.angle(0));
-            check(delta >= 0 && delta <= 9, "Spending caused a reverse spin or phase reset");
+            check(delta >= 0 && delta <= 45, "Spending caused a reverse spin or phase reset");
         }
         float stopped = motion.angle(1);
         motion.tick();

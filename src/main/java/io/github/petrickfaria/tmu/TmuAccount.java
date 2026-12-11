@@ -2,6 +2,7 @@ package io.github.petrickfaria.tmu;
 
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 import java.util.function.LongConsumer;
 import net.minecraft.core.NonNullList;
 import net.minecraft.nbt.CompoundTag;
@@ -21,6 +22,7 @@ final class TmuAccount {
     // An exact ledger in sixteenths. Its rounded total settles whole TMU and implicitly
     // carries the signed rounding difference across deposits, purchases and saves.
     private long balance;
+    private long reserved;
     private long revision;
     private ResourceLocation selected;
     private int catalogOrder;
@@ -121,11 +123,28 @@ final class TmuAccount {
         if (!canDeposit(stack)) return false;
         long before = wholeBalance();
         balance += Prices.redemption(stack) * stack.getCount();
-        discoveries.add(ForgeRegistries.ITEMS.getKey(stack.getItem()));
+        if (!paidDiscovery) discoveries.add(ForgeRegistries.ITEMS.getKey(stack.getItem()));
         stack.setCount(0);
         settled(before);
         return true;
     }
+
+    boolean spendIfSuccessful(long cost, BooleanSupplier operation) {
+        if (cost <= 0 || availableBalance() < cost) return false;
+        // Insertion posts Forge events synchronously. Reserve the funds across those callbacks.
+        reserved += cost;
+        try {
+            if (!operation.getAsBoolean()) return false;
+        } finally {
+            reserved -= cost;
+        }
+        long before = wholeBalance();
+        balance -= cost;
+        settled(before);
+        return true;
+    }
+
+    private long availableBalance() { return balance - reserved; }
 
     boolean unlock(ResourceLocation id, long expectedCost) {
         if (!paidDiscovery || isUnlocked(id)) return false;
@@ -162,10 +181,11 @@ final class TmuAccount {
 
     // Called only on the server thread. Deliver to the existing output before updating the account.
     private int purchase(ResourceLocation id, long cost, int quantity) {
-        if (balance < cost) return 0;
+        long available = availableBalance();
+        if (available < cost) return 0;
         ItemStack exemplar = generatedStack(id);
         if (exemplar.isEmpty()) return 0;
-        int remaining = (int) Math.min(balance / cost, quantity);
+        int remaining = (int) Math.min(available / cost, quantity);
         int fulfilled = 0;
         for (int pass = 0; pass < 2 && remaining > 0; pass++) {
             for (int slot = 0; slot < OUTPUTS && remaining > 0; slot++) {

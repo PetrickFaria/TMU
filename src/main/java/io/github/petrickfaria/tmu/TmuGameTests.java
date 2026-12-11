@@ -32,6 +32,7 @@ public final class TmuGameTests {
         event.register(TmuGeneratedGameTests.class);
         event.register(TmuDiscoveryGameTests.class);
         event.register(TmuBalanceGameTests.class);
+        event.register(TmuArcaneGameTests.class);
     }
 
     @GameTest(template = "empty")

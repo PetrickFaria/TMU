@@ -52,7 +52,7 @@ final class CrystalRenderer implements BlockEntityRenderer<TmuEntity> {
         var motion = CrystalEffects.motion;
         float energy = motion.intensity(partialTick);
         var tint = new Vector3f(Mth.lerp(energy, .28f, 1), Mth.lerp(energy, .15f, 1),
-                Mth.lerp(energy * energy, .06f, 1));
+                Mth.lerp(energy * energy, .06f, .91f));
         int crystalLight = LightTexture.pack(Mth.floor(Mth.lerp(energy, LightTexture.block(light), 15)),
                 Mth.floor(Mth.lerp(energy, LightTexture.sky(light), 15)));
         pose.pushPose();

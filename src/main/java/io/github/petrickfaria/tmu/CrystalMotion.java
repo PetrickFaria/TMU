@@ -3,8 +3,10 @@ package io.github.petrickfaria.tmu;
 import net.minecraft.util.Mth;
 
 public final class CrystalMotion {
-    private static final double MAX_BALANCE = 1_000_000;
-    private static final float MAX_DEGREES_PER_TICK = 9;
+    private static final int BAND = 200_000;
+    private static final int MAX_BALANCE = BAND * 5;
+    private static final float[] BAND_ENERGY = {0, .24f, .42f, .59f, .78f, 1};
+    private static final float MAX_DEGREES_PER_TICK = 45;
     private float target;
     private float intensity;
     private float previousIntensity;
@@ -12,7 +14,21 @@ public final class CrystalMotion {
     private float previousAngle;
 
     public void setBalance(long wholeTmu) {
-        target = (float) Math.pow(Mth.clamp(wholeTmu / MAX_BALANCE, 0, 1), .36);
+        int stage = stage(wholeTmu);
+        if (stage == 0 || stage == 6) {
+            target = stage == 0 ? 0 : 1;
+            return;
+        }
+        int start = (stage - 1) * BAND;
+        float progress = (wholeTmu - start) / (float) BAND;
+        if (stage == 1) progress = (float) Math.pow(progress, .55);
+        target = Mth.lerp(progress, BAND_ENERGY[stage - 1], BAND_ENERGY[stage]);
+    }
+
+    static int stage(long wholeTmu) {
+        if (wholeTmu <= 0) return 0;
+        if (wholeTmu >= MAX_BALANCE) return 6;
+        return 1 + (int) ((wholeTmu - 1) / BAND);
     }
 
     public void tick() {
