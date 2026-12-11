@@ -2,9 +2,8 @@ package io.github.petrickfaria.tmu;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.particles.DustParticleOptions;
+import io.github.petrickfaria.tmu.client.CrystalEffects;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.LivingEntity;
@@ -21,6 +20,8 @@ import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityTicker;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -30,13 +31,12 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraftforge.network.NetworkHooks;
-import com.mojang.math.Vector3f;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.DistExecutor;
 
 public final class TmuBlock extends BaseEntityBlock {
     public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
     private static final VoxelShape BASE = box(0, 0, 0, 16, 12, 16);
-    private static final DustParticleOptions GOLD = new DustParticleOptions(new Vector3f(1, .72f, .19f), .65f);
-    private static final DustParticleOptions VIOLET = new DustParticleOptions(new Vector3f(.73f, .19f, 1), .65f);
 
     public TmuBlock() {
         super(Properties.of(Material.STONE).strength(5, 24).noOcclusion());
@@ -98,16 +98,10 @@ public final class TmuBlock extends BaseEntityBlock {
         super.playerWillDestroy(level, pos, state, player);
     }
 
-    @Override public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
-        double angle = random.nextDouble() * Math.PI * 2;
-        if (random.nextInt(3) == 0) {
-            level.addParticle(GOLD, pos.getX() + .5 + Math.cos(angle) * .29,
-                    pos.getY() + 1.04 + random.nextDouble() * .55,
-                    pos.getZ() + .5 + Math.sin(angle) * .29, 0, .012, 0);
-        }
-        if (random.nextInt(4) == 0) {
-            level.addParticle(VIOLET, pos.getX() + .5 + Math.cos(angle) * .41, pos.getY() + .78,
-                    pos.getZ() + .5 + Math.sin(angle) * .41, 0, .008, 0);
-        }
+    @Override public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state,
+                                                                           BlockEntityType<T> type) {
+        if (!level.isClientSide) return null;
+        return DistExecutor.unsafeCallWhenOn(Dist.CLIENT, () -> () ->
+                createTickerHelper(type, Tmu.ENTITY.get(), CrystalEffects::emit));
     }
 }

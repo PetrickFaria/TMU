@@ -79,7 +79,11 @@ abstract class TmuContainerScreen extends AbstractContainerScreen<TmuMenu> {
     }
 
     protected Component price(long units) {
-        return Component.translatable("screen.tmu.price", Prices.format(units, locale));
+        return wholePrice(Prices.wholeTmu(units));
+    }
+
+    protected Component wholePrice(long tmu) {
+        return Component.translatable("screen.tmu.price", Prices.formatWhole(tmu, locale));
     }
 
     protected Packets.Entry selection() {

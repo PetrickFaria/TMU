@@ -230,7 +230,15 @@ public final class Prices {
         return quarters.scale() > 0 ? 0 : quarters.multiply(BigDecimal.valueOf(4)).longValueExact();
     }
 
-    public static String format(long units, Locale locale) {
+    public static long wholeTmu(long units) {
+        return units / UNITS_PER_TMU + (units % UNITS_PER_TMU + UNITS_PER_TMU / 2) / UNITS_PER_TMU;
+    }
+
+    public static String formatWhole(long amount, Locale locale) {
+        return java.text.NumberFormat.getIntegerInstance(locale).format(amount);
+    }
+
+    static String format(long units, Locale locale) {
         var format = java.text.NumberFormat.getNumberInstance(locale);
         format.setMaximumFractionDigits(4);
         return format.format(BigDecimal.valueOf(units).divide(BigDecimal.valueOf(UNITS_PER_TMU)));

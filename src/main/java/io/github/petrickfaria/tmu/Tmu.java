@@ -2,6 +2,7 @@ package io.github.petrickfaria.tmu;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTab;
@@ -15,6 +16,7 @@ import net.minecraftforge.event.server.ServerAboutToStartEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.event.server.ServerStartingEvent;
 import net.minecraftforge.event.OnDatapackSyncEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import net.minecraftforge.registries.DeferredRegister;
@@ -66,6 +68,15 @@ public final class Tmu {
             var sheet = new Packets.PriceSheet(Prices.table());
             if (event.getPlayer() != null) Packets.sendPrices(event.getPlayer(), sheet);
             else event.getPlayerList().getPlayers().forEach(player -> Packets.sendPrices(player, sheet));
+        });
+        forge.addListener((PlayerEvent.PlayerLoggedInEvent event) -> {
+            if (event.getEntity() instanceof ServerPlayer player) TmuPlayerData.syncBalance(player);
+        });
+        forge.addListener((PlayerEvent.PlayerChangedDimensionEvent event) -> {
+            if (event.getEntity() instanceof ServerPlayer player) TmuPlayerData.syncBalance(player);
+        });
+        forge.addListener((PlayerEvent.PlayerRespawnEvent event) -> {
+            if (event.getEntity() instanceof ServerPlayer player) TmuPlayerData.syncBalance(player);
         });
         Packets.register();
     }

@@ -31,6 +31,7 @@ public final class TmuGameTests {
         event.register(TmuGameTests.class);
         event.register(TmuGeneratedGameTests.class);
         event.register(TmuDiscoveryGameTests.class);
+        event.register(TmuBalanceGameTests.class);
     }
 
     @GameTest(template = "empty")
@@ -132,7 +133,8 @@ public final class TmuGameTests {
         for (int i = 0; i < values.length; i++) {
             check(Math.abs(BalanceCycle.fill(values[i] * 16L) - expected[i]) < .00001f, "Wrong balance cycle fill");
         }
-        check(BalanceCycle.index(16000) == 0 && BalanceCycle.index(16001) == 1, "Exact thousand must finish its cycle");
+        check(BalanceCycle.index(16000) == 0 && BalanceCycle.index(16007) == 0 && BalanceCycle.index(16008) == 1,
+                "Balance bar must match its whole-TMU label at the cycle boundary");
         check(BalanceCycle.fill(Long.MAX_VALUE) > 0 && BalanceCycle.fill(Long.MAX_VALUE) <= 1,
                 "Large balance overflow");
         var id = java.util.UUID.randomUUID();
@@ -398,15 +400,19 @@ public final class TmuGameTests {
         var locale = Locale.forLanguageTag("pt-BR");
         PriceTooltip.append(lines, sample, cost, locale);
         PriceTooltip.append(lines, sample, cost, locale);
-        check(lines.size() == 4 && lines.get(0) == original
-                && lines.get(3).equals(net.minecraft.network.chat.Component.translatable("tooltip.tmu.generated")
+        check(lines.size() == 5 && lines.get(0) == original
+                && lines.get(4).equals(net.minecraft.network.chat.Component.translatable("tooltip.tmu.generated")
                         .withStyle(net.minecraft.ChatFormatting.GRAY)), "Tooltip text was duplicated or replaced");
         var price = (net.minecraft.network.chat.contents.TranslatableContents) lines.get(1).getContents();
         var returned = (net.minecraft.network.chat.contents.TranslatableContents) lines.get(2).getContents();
         var value = (net.minecraft.network.chat.Component) price.getArgs()[0];
+        var returnValue = (net.minecraft.network.chat.Component) returned.getArgs()[0];
         check(price.getKey().equals("tooltip.tmu.value") && lines.get(1).getStyle().getColor().getValue() == 0xD45CFF
-                && value.getStyle().getColor().getValue() == 0xFFE22E, "Tooltip label and amount lost their separate colors");
-        check(value.getString().equals("8.190") && returned.getArgs()[0].equals("6.142,5")
+                && lines.get(2).getStyle().getColor().getValue() == 0xD45CFF
+                && value.getStyle().getColor().getValue() == 0xFFE22E
+                && returnValue.getStyle().getColor().getValue() == 0xFFE22E,
+                "Tooltip labels and amounts lost their separate colors");
+        check(value.getString().equals("8.190") && returnValue.getString().equals("6.143")
                 && Prices.redemption(sample) == 98280, "Tooltip diverged from the server or showed a stack total");
 
         lines.clear();
@@ -490,7 +496,8 @@ public final class TmuGameTests {
             } else {
                 var lines = new java.util.ArrayList<net.minecraft.network.chat.Component>();
                 PriceTooltip.append(lines, stack, price, Locale.ROOT);
-                check(lines.size() == 1, "Priced item lost its tooltip or displays unavailable: " + id);
+                check(lines.size() == (price % Prices.UNITS_PER_TMU == 0 ? 1 : 2),
+                        "Priced item lost its tooltip or rounding notice: " + id);
                 long before = account.balance();
                 check(account.deposit(stack) && stack.isEmpty() && account.balance() - before == price,
                         "Priced default item could not be deposited at full value: " + id);

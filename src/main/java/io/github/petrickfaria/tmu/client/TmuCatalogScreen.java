@@ -2,6 +2,7 @@ package io.github.petrickfaria.tmu.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import io.github.petrickfaria.tmu.Packets;
+import io.github.petrickfaria.tmu.Prices;
 import io.github.petrickfaria.tmu.TmuMenu;
 import java.util.ArrayList;
 import java.util.List;
@@ -186,7 +187,8 @@ final class TmuCatalogScreen extends TmuContainerScreen {
             boolean hasRoom = menu.canReceive(entry.id());
             long deficit = entry.cost() - menu.balance();
             unlockStatus = !hasRoom ? Component.translatable("screen.tmu.no_output_room")
-                    : deficit > 0 ? Component.translatable("screen.tmu.missing_tmu", price(deficit))
+                    : deficit > 0 ? Component.translatable("screen.tmu.missing_tmu",
+                    wholePrice(1 + (deficit - 1) / Prices.UNITS_PER_TMU))
                     : Component.translatable("screen.tmu.locked");
             confirm.active = hasRoom && deficit <= 0;
         } else {

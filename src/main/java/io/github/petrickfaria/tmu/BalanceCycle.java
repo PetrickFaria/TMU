@@ -1,17 +1,19 @@
 package io.github.petrickfaria.tmu;
 
 public final class BalanceCycle {
-    public static final long LENGTH = 1000L * Prices.UNITS_PER_TMU;
+    private static final long LENGTH = 1000;
 
     private BalanceCycle() {}
 
     public static float fill(long balance) {
-        if (balance <= 0) return 0;
-        long remainder = balance % LENGTH;
+        long whole = Prices.wholeTmu(balance);
+        if (whole == 0) return 0;
+        long remainder = whole % LENGTH;
         return remainder == 0 ? 1 : (float) remainder / LENGTH;
     }
 
     public static long index(long balance) {
-        return balance <= 0 ? 0 : (balance - 1) / LENGTH;
+        long whole = Prices.wholeTmu(balance);
+        return whole == 0 ? 0 : (whole - 1) / LENGTH;
     }
 }

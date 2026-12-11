@@ -1,10 +1,10 @@
 # Transmutação Universal
 
-Mod 1.5.0 para **Minecraft Java 1.19.2**, **Forge 43.5.0** e **Java 17**.
+Mod 1.6.0 para **Minecraft Java 1.19.2**, **Forge 43.5.0** e **Java 17**.
 
 ## Instalação e uso
 
-Coloque `tmu-1.5.0.jar` em `mods/` no cliente e no servidor Forge. O ProjectE é opcional. Quando instalado no servidor, o TMU também usa o EMC de itens registrados que ainda precisam de uma referência.
+Coloque `tmu-1.6.0.jar` em `mods/` no cliente e no servidor Forge. O ProjectE é opcional. Quando instalado no servidor, o TMU também usa o EMC de itens registrados que ainda precisam de uma referência.
 
 Monte o TMU com quatro blocos de obsidiana, duas barras de ouro, dois pós de redstone e um fragmento de ametista na seguinte configuração.
 
@@ -22,6 +22,8 @@ Os dois modos compartilham o mesmo registro de itens liberados. Depósitos váli
 
 A Fragmentita custa 50 TMU e aparece na aba criativa Transmutação Universal. Ela é um colecionável sem efeitos ou receita própria.
 
+O cristal acima de qualquer TMU reflete o saldo inteiro de quem está olhando. Ele fica âmbar-escuro, imóvel e sem partículas com saldo zero. Conforme o saldo sobe, o cristal clareia, gira mais rápido e emite mais partículas, até o limite visual de 1.000.000 TMU. O servidor envia o saldo ao dono da conta quando ele entra ou quando o valor inteiro muda. Cada cliente calcula a animação e respeita sua configuração de partículas.
+
 ## Atualização de mundos anteriores
 
 O primeiro jogador a abrir um TMU antigo recebe o saldo, as descobertas, os favoritos e as saídas desse bloco. A seleção antiga é adotada se a conta ainda não tiver uma seleção. Blocos anteriores à 1.4.0 não identificam quem fez os depósitos. Em servidores compartilhados, deixe a primeira abertura para quem deve receber o conteúdo.
@@ -35,7 +37,8 @@ A conta e o registro de cada transferência ficam juntos no arquivo `data/tmu_pl
 
 - O preço unitário aparece no tooltip. Para ferramentas com desgaste, o retorno é proporcional à durabilidade restante e arredondado para baixo ao quarto de TMU. Itens com encantamentos, dados personalizados ou capacidades Forge serializadas permanecem na pilha. Baldes cheios e mapas preenchidos mantêm a proteção contra perda de conteúdo. Valores que dependem de NBT, como encantamentos ou variantes de poções, não são usados como preço-base do item registrado.
 - O Bloco de Grama usa a conversão do ProjectE de duas Terras. O Ferro Bruto usa a equivalência de sua receita vanilla de fundição, uma unidade para uma barra, sem o custo do combustível.
-- Itens produzidos custam 100% e devolvem 75% quando a pilha marcada é depositada no TMU. A marca persiste em cópias, ao dividir pilhas e ao salvar o inventário. Itens marcados podem ser usados nas mesmas interações e receitas dos equivalentes vanilla. Quando o jogo consome a pilha e cria outra, como ao fabricar ou recolher um bloco quebrado, a marca não é transferida ao novo item.
+- Itens produzidos custam 100% e devolvem 75% quando a pilha marcada é depositada no TMU. O retorno exato da pilha entra no saldo acumulado e o total é arredondado ao inteiro mais próximo, com empate para cima. Quatro itens de 10 TMU devolvem 30 TMU em uma pilha ou em depósitos separados. O tooltip mostra o valor arredondado de uma unidade. A conta guarda o saldo exato em dezesseis avos de TMU, inclusive ao reiniciar o mundo, e aplica o preço exato às compras. Os valores-base da planilha de auditoria continuam exatos.
+- A marca de procedência persiste em cópias, ao dividir pilhas e ao salvar o inventário. Itens marcados podem ser usados nas mesmas interações e receitas dos equivalentes vanilla. Quando o jogo consome a pilha e cria outra, como ao fabricar ou recolher um bloco quebrado, a marca não é transferida ao novo item.
 
 ## Preços personalizados
 
@@ -51,4 +54,4 @@ Use o checkout existente e execute com Java 17.
 ./gradlew runClient
 ```
 
-O JAR reobfuscado fica em `build/libs/tmu-1.5.0.jar`. O workflow do GitHub Actions compila, roda os GameTests e publica o JAR como artefato do commit.
+O JAR reobfuscado fica em `build/libs/tmu-1.6.0.jar`. O workflow do GitHub Actions compila, roda os GameTests e publica o JAR como artefato do commit.

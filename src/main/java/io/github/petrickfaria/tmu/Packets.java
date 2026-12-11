@@ -17,7 +17,7 @@ import net.minecraftforge.network.PacketDistributor;
 import net.minecraftforge.network.simple.SimpleChannel;
 
 public final class Packets {
-    private static final String VERSION = "6";
+    private static final String VERSION = "7";
     private static final SimpleChannel CHANNEL =
             NetworkRegistry.newSimpleChannel(Tmu.id("main"), () -> VERSION, VERSION::equals, VERSION::equals);
 
@@ -115,6 +115,11 @@ public final class Packets {
         }
     }
 
+    record Balance(long wholeTmu) {
+        static Balance read(FriendlyByteBuf buffer) { return new Balance(buffer.readVarLong()); }
+        void write(FriendlyByteBuf buffer) { buffer.writeVarLong(wholeTmu); }
+    }
+
     static void register() {
         CHANNEL.messageBuilder(Request.class, 0, NetworkDirection.PLAY_TO_SERVER)
                 .encoder(Request::write).decoder(Request::read)
@@ -132,10 +137,18 @@ public final class Packets {
                 .encoder(PriceSheet::write).decoder(PriceSheet::read)
                 .consumerMainThread((sheet, context) ->
                         DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ClientPackets.receivePrices(sheet))).add();
+        CHANNEL.messageBuilder(Balance.class, 3, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(Balance::write).decoder(Balance::read)
+                .consumerMainThread((balance, context) ->
+                        DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ClientPackets.receiveBalance(balance.wholeTmu()))).add();
     }
 
     static void sendPrices(ServerPlayer player, PriceSheet sheet) {
         CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), sheet);
+    }
+
+    static void sendBalance(ServerPlayer player, long amount) {
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), new Balance(amount));
     }
 
     static void send(ServerPlayer player, Snapshot snapshot) {

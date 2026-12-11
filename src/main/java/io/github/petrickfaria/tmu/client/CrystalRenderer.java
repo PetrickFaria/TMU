@@ -12,6 +12,7 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
 
 final class CrystalRenderer implements BlockEntityRenderer<TmuEntity> {
     private static final ResourceLocation CRYSTAL = Tmu.id("textures/entity/crystal.png");
@@ -48,9 +49,15 @@ final class CrystalRenderer implements BlockEntityRenderer<TmuEntity> {
         sideGlow(sides, facing, .973f, .972f, .973f, .028f, 1, 0);
         pose.popPose();
 
+        var motion = CrystalEffects.motion;
+        float energy = motion.intensity(partialTick);
+        var tint = new Vector3f(Mth.lerp(energy, .28f, 1), Mth.lerp(energy, .15f, 1),
+                Mth.lerp(energy * energy, .06f, 1));
+        int crystalLight = LightTexture.pack(Mth.floor(Mth.lerp(energy, LightTexture.block(light), 15)),
+                Mth.floor(Mth.lerp(energy, LightTexture.sky(light), 15)));
         pose.pushPose();
-        pose.translate(.5, 1.2 + Math.sin(time * Math.PI / 30 + phase) * .048, .5);
-        pose.mulPose(Vector3f.YP.rotationDegrees((float) (time * 1.5 + phase * 12)));
+        pose.translate(.5, 1.2 + Math.sin(time * Math.PI / 30 + phase) * .048 * energy, .5);
+        pose.mulPose(Vector3f.YP.rotationDegrees(motion.angle(partialTick) + (float) phase * 12));
         VertexConsumer crystal = buffers.getBuffer(RenderType.entityCutoutNoCull(CRYSTAL));
         for (int side = 0; side < 4; side++) {
             double start = Math.PI * .5 * side;
@@ -60,14 +67,14 @@ final class CrystalRenderer implements BlockEntityRenderer<TmuEntity> {
             float nx = (x1 + x2) * 3.2f, nz = (z1 + z2) * 3.2f;
             float u0 = (16 * side + .5f) / 64f, u1 = (16 * (side + 1) - .5f) / 64f;
             var transform = pose.last();
-            vertex(crystal, transform, 0, HALF_HEIGHT, 0, u0, 0, nx, .32f, nz, LightTexture.FULL_BRIGHT);
-            vertex(crystal, transform, x1, 0, z1, u0, .49f, nx, .32f, nz, LightTexture.FULL_BRIGHT);
-            vertex(crystal, transform, x2, 0, z2, u1, .49f, nx, .32f, nz, LightTexture.FULL_BRIGHT);
-            vertex(crystal, transform, x2, 0, z2, u1, .49f, nx, .32f, nz, LightTexture.FULL_BRIGHT);
-            vertex(crystal, transform, x2, 0, z2, u1, .51f, nx, -.32f, nz, LightTexture.FULL_BRIGHT);
-            vertex(crystal, transform, x1, 0, z1, u0, .51f, nx, -.32f, nz, LightTexture.FULL_BRIGHT);
-            vertex(crystal, transform, 0, -HALF_HEIGHT, 0, u0, 1, nx, -.32f, nz, LightTexture.FULL_BRIGHT);
-            vertex(crystal, transform, 0, -HALF_HEIGHT, 0, u0, 1, nx, -.32f, nz, LightTexture.FULL_BRIGHT);
+            crystalVertex(crystal, transform, 0, HALF_HEIGHT, 0, u0, 0, nx, .32f, nz, crystalLight, tint);
+            crystalVertex(crystal, transform, x1, 0, z1, u0, .49f, nx, .32f, nz, crystalLight, tint);
+            crystalVertex(crystal, transform, x2, 0, z2, u1, .49f, nx, .32f, nz, crystalLight, tint);
+            crystalVertex(crystal, transform, x2, 0, z2, u1, .49f, nx, .32f, nz, crystalLight, tint);
+            crystalVertex(crystal, transform, x2, 0, z2, u1, .51f, nx, -.32f, nz, crystalLight, tint);
+            crystalVertex(crystal, transform, x1, 0, z1, u0, .51f, nx, -.32f, nz, crystalLight, tint);
+            crystalVertex(crystal, transform, 0, -HALF_HEIGHT, 0, u0, 1, nx, -.32f, nz, crystalLight, tint);
+            crystalVertex(crystal, transform, 0, -HALF_HEIGHT, 0, u0, 1, nx, -.32f, nz, crystalLight, tint);
         }
         pose.popPose();
     }
@@ -83,6 +90,12 @@ final class CrystalRenderer implements BlockEntityRenderer<TmuEntity> {
     private void vertex(VertexConsumer buffer, PoseStack.Pose pose, float x, float y, float z,
                         float u, float v, float nx, float ny, float nz, int light) {
         buffer.vertex(pose.pose(), x, y, z).color(255, 255, 255, 255).uv(u, v)
+                .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(pose.normal(), nx, ny, nz).endVertex();
+    }
+
+    private void crystalVertex(VertexConsumer buffer, PoseStack.Pose pose, float x, float y, float z,
+                               float u, float v, float nx, float ny, float nz, int light, Vector3f tint) {
+        buffer.vertex(pose.pose(), x, y, z).color(tint.x(), tint.y(), tint.z(), 1).uv(u, v)
                 .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(pose.normal(), nx, ny, nz).endVertex();
     }
 }

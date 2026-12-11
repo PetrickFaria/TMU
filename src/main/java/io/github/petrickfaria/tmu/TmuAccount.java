@@ -2,6 +2,7 @@ package io.github.petrickfaria.tmu;
 
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.function.LongConsumer;
 import net.minecraft.core.NonNullList;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -16,6 +17,9 @@ import net.minecraftforge.registries.ForgeRegistries;
 final class TmuAccount {
     static final int OUTPUTS = 5;
     private final Runnable dirty;
+    private final LongConsumer balanceChanged;
+    // An exact ledger in sixteenths. Its rounded total settles whole TMU and implicitly
+    // carries the signed rounding difference across deposits, purchases and saves.
     private long balance;
     private long revision;
     private ResourceLocation selected;
@@ -27,9 +31,15 @@ final class TmuAccount {
         @Override public void setChanged() { dirty.run(); }
     };
 
-    TmuAccount(Runnable dirty) { this.dirty = dirty; }
+    TmuAccount(Runnable dirty) { this(dirty, amount -> {}); }
+
+    TmuAccount(Runnable dirty, LongConsumer balanceChanged) {
+        this.dirty = dirty;
+        this.balanceChanged = balanceChanged;
+    }
 
     long balance() { return balance; }
+    long wholeBalance() { return Prices.wholeTmu(balance); }
     long revision() { return revision; }
     int catalogOrder() { return catalogOrder; }
     boolean paidDiscovery() { return paidDiscovery; }
@@ -93,12 +103,13 @@ final class TmuAccount {
             ItemStack stack = previous.output.getItem(i);
             if (!stack.isEmpty() && !merged.addItem(stack.copy()).isEmpty()) return false;
         }
+        long before = wholeBalance();
         balance += previous.balance;
         discoveries.addAll(previous.discoveries);
         favorites.addAll(previous.favorites);
         if (selected == null) selected = previous.selected;
         for (int i = 0; i < OUTPUTS; i++) output.setItem(i, merged.getItem(i));
-        changed();
+        settled(before);
         return true;
     }
     boolean canDeposit(ItemStack stack) {
@@ -108,19 +119,21 @@ final class TmuAccount {
 
     boolean deposit(ItemStack stack) {
         if (!canDeposit(stack)) return false;
+        long before = wholeBalance();
         balance += Prices.redemption(stack) * stack.getCount();
         discoveries.add(ForgeRegistries.ITEMS.getKey(stack.getItem()));
         stack.setCount(0);
-        changed();
+        settled(before);
         return true;
     }
 
     boolean unlock(ResourceLocation id, long expectedCost) {
         if (!paidDiscovery || isUnlocked(id)) return false;
         long cost = Prices.unlockPrice(id);
+        long before = wholeBalance();
         if (cost <= 0 || cost != expectedCost || purchase(id, cost, 1) != 1) return false;
         discoveries.add(id);
-        changed();
+        settled(before);
         return true;
     }
 
@@ -128,8 +141,9 @@ final class TmuAccount {
         if (!isUnlocked(id) || button < 0 || button >= TmuMenu.QUANTITIES.length) return 0;
         long cost = Prices.price(id);
         if (cost <= 0) return 0;
+        long before = wholeBalance();
         int fulfilled = purchase(id, cost, TmuMenu.QUANTITIES[button]);
-        if (fulfilled > 0) changed();
+        if (fulfilled > 0) settled(before);
         return fulfilled;
     }
 
@@ -173,6 +187,12 @@ final class TmuAccount {
     private void changed() {
         revision++;
         dirty.run();
+    }
+
+    private void settled(long before) {
+        changed();
+        long amount = wholeBalance();
+        if (amount != before) balanceChanged.accept(amount);
     }
 
     CompoundTag save(CompoundTag tag) {

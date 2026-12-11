@@ -7,6 +7,7 @@ import net.minecraft.client.Minecraft;
 public final class ClientPackets {
     private ClientPackets() {}
     public static void receivePrices(Packets.PriceSheet sheet) { TmuTooltips.setPrices(sheet.prices()); }
+    public static void receiveBalance(long amount) { CrystalEffects.motion.setBalance(amount); }
     public static void receive(Packets.Snapshot update) {
         var player = Minecraft.getInstance().player;
         if (player != null && player.containerMenu instanceof TmuMenu menu && menu.containerId == update.menuId()) {
