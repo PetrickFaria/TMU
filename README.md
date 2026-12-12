@@ -1,10 +1,10 @@
 # Transmutação Universal
 
-Mod 1.7.0 para **Minecraft Java 1.19.2**, **Forge 43.5.0** e **Java 17**.
+Mod 1.7.1 para **Minecraft Java 1.19.2**, **Forge 43.5.0** e **Java 17**.
 
 ## Instalação e uso
 
-Coloque `tmu-1.7.0.jar` em `mods/` no cliente e no servidor Forge. O ProjectE é opcional. Quando instalado no servidor, o TMU também usa o EMC de itens registrados que ainda precisam de uma referência.
+Coloque `tmu-1.7.1.jar` em `mods/` no cliente e no servidor Forge. O ProjectE é opcional. Quando instalado no servidor, o TMU também usa o EMC de itens registrados que ainda precisam de uma referência.
 
 Monte o TMU com quatro blocos de obsidiana, duas barras de ouro, dois pós de redstone e um fragmento de ametista na seguinte configuração.
 
@@ -22,13 +22,13 @@ Os dois modos compartilham o mesmo registro de itens liberados. Em **Desbloqueio
 
 A Fragmentita custa 50 TMU e aparece na aba criativa Transmutação Universal. Ela é um colecionável sem efeitos ou receita própria.
 
-O cristal acima de qualquer TMU reflete o saldo inteiro de quem está olhando. Ele fica âmbar-escuro, imóvel e sem partículas com saldo zero. O brilho, a rotação e as partículas evoluem suavemente pelas cinco faixas de 200.000 TMU. A partir de 1.000.000 TMU o cristal fica dourado e atinge até 900° de rotação por segundo. Cada cliente calcula a animação com o saldo enviado pelo servidor e respeita sua configuração de partículas.
+O cristal permanece amarelo vivo com qualquer saldo. Com saldo zero, fica imóvel e sem partículas. A rotação e a quantidade de partículas evoluem suavemente pelas cinco faixas de 200.000 TMU e atingem o máximo a partir de 1.000.000 TMU, com até 900° de rotação por segundo. Cada cliente calcula a animação com o saldo enviado pelo servidor e respeita sua configuração de partículas.
 
 ## Golem Arcano
 
-Coloque manualmente uma abóbora esculpida ou uma lanterna de abóbora sobre a estrutura de ferro do golem. Quando o Golem de Ferro estiver a até 7 blocos do centro de um TMU, o servidor poderá transformá-lo em Golem Arcano. Cada transformação bem-sucedida consome **1.000.000 TMU** do jogador que colocou a abóbora. O saldo restante pode financiar outras transformações, e o cristal já reflete o novo saldo. Golems de aldeias, de dispensadores ou sem criador registrado continuam como Golems de Ferro.
+Coloque manualmente uma abóbora esculpida ou uma lanterna de abóbora sobre a estrutura de ferro do golem. O servidor pode transformá-lo em Golem Arcano quando a distância tridimensional entre o centro físico da criatura e o centro do bloco TMU for de até 7 blocos. Cada transformação bem-sucedida consome **1.000.000 TMU** do jogador que colocou a abóbora. A rotação e as partículas do cristal passam a refletir o saldo restante. Golems de aldeias, de dispensadores ou sem criador registrado continuam como Golems de Ferro.
 
-A transformação preserva o nome, a posição, a orientação e o criador. A descarga dourada é um efeito visual. O Golem Arcano tem 1.000 pontos de vida, usa o comportamento de proteção do Golem de Ferro e causa cinco vezes o dano de cada golpe antes das reduções do alvo.
+A transformação preserva o nome, a posição, a orientação e o criador. A descarga dourada é um efeito visual acompanhado de um trovão do Minecraft. O Golem Arcano tem 500 pontos de vida, usa o comportamento de proteção do Golem de Ferro e causa duas vezes o dano de cada golpe antes das reduções do alvo. Ao carregar um Golem Arcano com a vida máxima de 1.000 da versão 1.7.0, o jogo reduz a vida máxima para 500 e preserva o percentual de vida atual.
 
 ## Atualização de mundos anteriores
 
@@ -60,4 +60,4 @@ Use o checkout existente e execute com Java 17.
 ./gradlew runClient
 ```
 
-O JAR reobfuscado fica em `build/libs/tmu-1.7.0.jar`. O workflow do GitHub Actions compila, roda os GameTests e publica o JAR como artefato do commit.
+O JAR reobfuscado fica em `build/libs/tmu-1.7.1.jar`. O workflow do GitHub Actions compila, roda os GameTests e publica o JAR como artefato do commit.

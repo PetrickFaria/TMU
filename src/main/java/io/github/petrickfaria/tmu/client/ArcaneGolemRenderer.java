@@ -12,7 +12,6 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.MobRenderer;
 import net.minecraft.client.renderer.entity.layers.EyesLayer;
-import net.minecraft.client.renderer.entity.layers.IronGolemFlowerLayer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.animal.IronGolem;
@@ -27,7 +26,6 @@ final class ArcaneGolemRenderer extends MobRenderer<IronGolem, IronGolemModel<Ir
         addLayer(new EyesLayer<>(this) {
             @Override public RenderType renderType() { return RUNES; }
         });
-        addLayer(new IronGolemFlowerLayer(this, context.getBlockRenderDispatcher()));
     }
 
     @Override public ResourceLocation getTextureLocation(IronGolem golem) { return BODY; }

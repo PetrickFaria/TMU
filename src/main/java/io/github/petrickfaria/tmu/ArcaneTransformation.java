@@ -37,7 +37,6 @@ public final class ArcaneTransformation {
     private static final long COST_UNITS = COST_TMU * Prices.UNITS_PER_TMU;
     private static final double RADIUS = 7;
     private static final DustParticleOptions GOLD = new DustParticleOptions(new Vector3f(1, .71f, .13f), 1.1f);
-    private static final DustParticleOptions BEAM = new DustParticleOptions(new Vector3f(1, .89f, .39f), 1.25f);
     // Same T pattern and matching order as the vanilla carved-pumpkin block.
     private static final BlockPattern IRON_FRAME =
             BlockPatternBuilder.start().aisle("~^~", "###", "~#~")
@@ -87,7 +86,7 @@ public final class ArcaneTransformation {
     public static void damage(LivingHurtEvent event) {
         // Vanilla still rolls melee damage and applies normal armor, enchantments, animation and knockback.
         if (event.getSource().getDirectEntity() instanceof ArcaneGolem
-                && event.getSource().getMsgId().equals("mob")) event.setAmount(event.getAmount() * 5);
+                && event.getSource().getMsgId().equals("mob")) event.setAmount(event.getAmount() * 2);
     }
 
     static void tick(Level level, BlockPos pos, BlockState state, TmuEntity terminal) {
@@ -101,7 +100,7 @@ public final class ArcaneTransformation {
         // The entity AABB query excludes touching edges. Let the distance check include exactly seven blocks.
         for (var golem : level.getEntitiesOfClass(IronGolem.class, new AABB(center, center).inflate(RADIUS + .01),
                 entity -> entity.getType() == EntityType.IRON_GOLEM && entity.isAlive() && entity.isPlayerCreated()
-                        && entity.position().distanceToSqr(center) <= RADIUS * RADIUS
+                        && entity.getBoundingBox().getCenter().distanceToSqr(center) <= RADIUS * RADIUS
                         && entity.getPersistentData().hasUUID(ArcaneGolem.CREATOR))) {
             convert(level, golem);
         }
@@ -139,17 +138,14 @@ public final class ArcaneTransformation {
 
     private static void strike(ServerLevel level, Vec3 feet) {
         double x = feet.x, y = feet.y, z = feet.z;
-        for (int i = 0; i < 25; i++) {
-            double t = i / 24.0;
-            double zig = Math.sin(t * Math.PI * 7) * .32 * Math.sin(t * Math.PI);
-            level.sendParticles(BEAM, x + zig, y + 1.55 + (1 - t) * 5.5, z - zig * .6, 0, 0, 0, 0, 0);
-        }
+        var impact = feet.add(0, 1.55, 0);
+        Packets.sendArcaneStrike(level, impact);
+        level.playSound(null, x, impact.y, z, SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.WEATHER, 2f, 1f);
         for (int i = 0; i < 16; i++) {
             double angle = i * Math.PI / 8;
             level.sendParticles(GOLD, x + Math.cos(angle) * 1.05, y + .12, z + Math.sin(angle) * 1.05,
                     0, Math.cos(angle), .45, Math.sin(angle), .025);
         }
         level.sendParticles(GOLD, x, y + 1.35, z, 24, .55, .8, .55, .03);
-        level.playSound(null, x, y, z, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, .75f, 1.4f);
     }
 }

@@ -11,8 +11,10 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.IronGolem;
 import net.minecraft.world.item.ItemStack;
@@ -24,6 +26,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.PlayLevelSoundEvent;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.gametest.GameTestHolder;
@@ -63,7 +66,7 @@ public final class TmuArcaneGameTests {
         check(account.balance() == 0 && source.isRemoved() && golems.size() == 1,
                 "Exact balance failed to debit once or duplicated a golem");
         var arcane = golems.get(0);
-        check(arcane.getMaxHealth() == 1000 && arcane.getHealth() == 1000
+        check(arcane.getMaxHealth() == 500 && arcane.getHealth() == 500
                 && arcane.getCustomName().equals(Component.literal("Guardião"))
                 && arcane.getYRot() == 37 && arcane.getXRot() == 13 && arcane.position().equals(originalPos)
                 && arcane.getPersistentData().getUUID(ArcaneGolem.CREATOR).equals(owner),
@@ -71,7 +74,7 @@ public final class TmuArcaneGameTests {
         var tag = new CompoundTag();
         check(arcane.save(tag), "Arcane golem was excluded from saves");
         var reloaded = EntityType.loadEntityRecursive(tag, level, entity -> entity);
-        check(reloaded instanceof ArcaneGolem saved && saved.getMaxHealth() == 1000
+        check(reloaded instanceof ArcaneGolem saved && saved.getMaxHealth() == 500
                 && saved.getPersistentData().getUUID(ArcaneGolem.CREATOR).equals(owner),
                 "Arcane golem or ownership did not survive entity save");
 
@@ -79,11 +82,107 @@ public final class TmuArcaneGameTests {
         target.getAttribute(Attributes.MAX_HEALTH).setBaseValue(200);
         target.getAttribute(Attributes.ARMOR).setBaseValue(0);
         target.setHealth(200);
-        check(arcane.doHurtTarget(target), "Inherited arcane melee attack failed");
-        float damage = 200 - target.getHealth();
-        check(damage >= 37.5f && damage <= 107.5f && (damage - 37.5f) % 5 == 0,
-                "The actual damage was not exactly five times a vanilla iron golem roll");
+        var vanilla = EntityType.IRON_GOLEM.create(level);
+        check(vanilla.getMaxHealth() == 100 && arcane.getAttributeValue(Attributes.ATTACK_DAMAGE)
+                == vanilla.getAttributeValue(Attributes.ATTACK_DAMAGE), "Vanilla or the underlying attack attribute changed");
+        for (long seed : new long[]{7, 23, 131}) {
+            vanilla.getRandom().setSeed(seed);
+            arcane.getRandom().setSeed(seed);
+            target.invulnerableTime = 0;
+            target.setHealth(200);
+            check(vanilla.doHurtTarget(target), "Vanilla melee attack failed");
+            float damage = 200 - target.getHealth();
+            target.invulnerableTime = 0;
+            target.setHealth(200);
+            check(arcane.doHurtTarget(target) && 200 - target.getHealth() == damage * 2
+                    && arcane.getAttackAnimationTick() == vanilla.getAttackAnimationTick(),
+                    "Arcane damage or attack animation diverged from the vanilla roll");
+        }
         test.succeed();
+    }
+
+    @GameTest(template = "arcane_arena")
+    public static void woundedLegacyArcaneKeepsItsHealthPercentage(GameTestHelper test) {
+        var level = test.getLevel();
+        var legacy = Tmu.ARCANE_GOLEM.get().create(level);
+        legacy.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000);
+        legacy.setHealth(370);
+        var owner = UUID.randomUUID();
+        legacy.getPersistentData().putUUID(ArcaneGolem.CREATOR, owner);
+        var oldSave = new CompoundTag();
+        check(legacy.save(oldSave), "Could not save the 1.7.0 Arcane Golem fixture");
+        var migrated = (ArcaneGolem) EntityType.loadEntityRecursive(oldSave, level, entity -> entity);
+        check(migrated.getMaxHealth() == 500 && migrated.getHealth() == 185 && !migrated.isNoAi()
+                && migrated.getPersistentData().getUUID(ArcaneGolem.CREATOR).equals(owner),
+                "The migration did not preserve health percentage, AI or creator");
+        var newSave = new CompoundTag();
+        check(migrated.save(newSave), "Could not save the migrated golem");
+        var reloaded = (ArcaneGolem) EntityType.loadEntityRecursive(newSave, level, entity -> entity);
+        check(reloaded.getMaxHealth() == 500 && reloaded.getHealth() == 185,
+                "Loading the migrated entity applied the conversion again");
+        test.succeed();
+    }
+
+    @GameTest(template = "arcane_arena")
+    public static void radiusUsesThePhysicalCenter(GameTestHelper test) {
+        var terminal = terminal(test, TERMINAL);
+        var center = Vec3.atCenterOf(terminal);
+        var owner = UUID.randomUUID();
+        var wallet = account(test, owner);
+        setBalance(wallet, 8 * COST);
+        var five = taggedGolem(test, center.add(3, 4, 0), owner);
+        var six = taggedGolem(test, center.add(0, 0, -6), owner);
+        var seven = taggedGolem(test, center.add(-7, 0, 0), owner);
+        var above = taggedGolem(test, center.add(0, 7, 0), owner);
+        var diagonalOutside = taggedGolem(test, center.add(-5, 0, 5), owner);
+        var heightOutside = taggedGolem(test, center.add(0, 4, 6), owner);
+        var slightlyOutside = taggedGolem(test, center.add(0, 0, 7.01), owner);
+        ArcaneTransformation.convertNearby(test.getLevel(), terminal);
+        check(five.isRemoved() && six.isRemoved() && seven.isRemoved() && above.isRemoved()
+                && diagonalOutside.isAlive() && heightOutside.isAlive() && slightlyOutside.isAlive()
+                && wallet.balance() == 4 * COST, "The physical-center radius did not match the closed 7-block sphere");
+        test.succeed();
+    }
+
+    @GameTest(template = "arcane_arena")
+    public static void magicalStrikePlaysOnceAndLeavesTheWorldIntact(GameTestHelper test) {
+        var level = test.getLevel();
+        var terminal = terminal(test, TERMINAL);
+        var owner = UUID.randomUUID();
+        setBalance(account(test, owner), COST);
+        var source = taggedGolem(test, Vec3.atCenterOf(terminal).add(0, 0, -3), owner);
+        var impact = source.position().add(0, 1.55, 0);
+        var wool = TERMINAL.north(3).below();
+        test.setBlock(wool, Blocks.WHITE_WOOL);
+        var cow = EntityType.COW.create(level);
+        cow.moveTo(impact.x + 1, impact.y, impact.z);
+        cow.setNoAi(true);
+        check(level.addFreshEntity(cow), "Could not place the bystander");
+        var sound = new ThunderHook(test, impact);
+        MinecraftForge.EVENT_BUS.register(sound);
+        try {
+            ArcaneTransformation.convertNearby(level, terminal);
+            ArcaneTransformation.convertNearby(level, terminal);
+        } finally {
+            MinecraftForge.EVENT_BUS.unregister(sound);
+        }
+        check(sound.calls == 1 && source.isRemoved(), "Transformation did not play exactly one vanilla thunder sound");
+        var packet = new Packets.ArcaneStrike(level.dimension().location(), impact, 42);
+        var buffer = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+        try {
+            packet.write(buffer);
+            check(Packets.ArcaneStrike.read(buffer).equals(packet) && !buffer.isReadable(),
+                    "Bolt impact, dimension or path seed were lost in transit");
+        } finally {
+            buffer.release();
+        }
+        test.runAfterDelay(12, () -> {
+            check(cow.getHealth() == cow.getMaxHealth() && !cow.isOnFire()
+                    && level.getBlockState(test.absolutePos(wool)).is(Blocks.WHITE_WOOL)
+                    && level.getEntitiesOfClass(LightningBolt.class, scan(terminal)).isEmpty(),
+                    "The cosmetic strike damaged a bystander or modified the test terrain");
+            test.succeed();
+        });
     }
 
     @GameTest(template = "arcane_arena")
@@ -225,9 +324,9 @@ public final class TmuArcaneGameTests {
         account.load(tag);
     }
 
-    private static IronGolem taggedGolem(GameTestHelper test, Vec3 feet, UUID owner) {
+    private static IronGolem taggedGolem(GameTestHelper test, Vec3 center, UUID owner) {
         var golem = EntityType.IRON_GOLEM.create(test.getLevel());
-        golem.moveTo(feet.x, feet.y, feet.z);
+        golem.moveTo(center.x, center.y - golem.getBbHeight() / 2.0, center.z);
         golem.setNoAi(true);
         if (owner != null) {
             golem.setPlayerCreated(true);
@@ -235,6 +334,22 @@ public final class TmuArcaneGameTests {
         }
         check(test.getLevel().addFreshEntity(golem), "Could not spawn a test iron golem");
         return golem;
+    }
+
+    public static final class ThunderHook {
+        private final GameTestHelper test;
+        private final Vec3 impact;
+        private int calls;
+
+        ThunderHook(GameTestHelper test, Vec3 impact) {
+            this.test = test;
+            this.impact = impact;
+        }
+
+        @SubscribeEvent public void sound(PlayLevelSoundEvent.AtPosition event) {
+            if (event.getLevel() == test.getLevel() && event.getSound() == SoundEvents.LIGHTNING_BOLT_THUNDER
+                    && event.getPosition().equals(impact)) calls++;
+        }
     }
 
     private static AABB scan(BlockPos terminal) { return new AABB(terminal).inflate(9); }

@@ -13,7 +13,8 @@ import net.minecraft.world.phys.Vec3;
 
 public final class ArcaneGolem extends IronGolem {
     static final String CREATOR = "tmu_creator";
-    private static final float MAX_HEALTH = 1000;
+    private static final float MAX_HEALTH = 500;
+    private static final float LEGACY_MAX_HEALTH = 1000;
     private static final DustParticleOptions SPARK = new DustParticleOptions(new Vector3f(1, .76f, .22f), .68f);
     private int settleTicks;
     private boolean restoreAi;
@@ -65,6 +66,12 @@ public final class ArcaneGolem extends IronGolem {
 
     @Override public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
+        var maxHealth = getAttribute(Attributes.MAX_HEALTH);
+        if (maxHealth.getBaseValue() == LEGACY_MAX_HEALTH) {
+            float fraction = getHealth() / getMaxHealth();
+            maxHealth.setBaseValue(MAX_HEALTH);
+            setHealth(fraction * getMaxHealth());
+        }
         settleTicks = tag.getInt("TmuSettleTicks");
         restoreAi = tag.getBoolean("TmuRestoreAi");
     }

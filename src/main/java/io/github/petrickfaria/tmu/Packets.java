@@ -8,7 +8,9 @@ import java.util.List;
 import java.util.UUID;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.fml.DistExecutor;
 import net.minecraftforge.network.NetworkDirection;
@@ -17,7 +19,7 @@ import net.minecraftforge.network.PacketDistributor;
 import net.minecraftforge.network.simple.SimpleChannel;
 
 public final class Packets {
-    private static final String VERSION = "8";
+    private static final String VERSION = "9";
     private static final SimpleChannel CHANNEL =
             NetworkRegistry.newSimpleChannel(Tmu.id("main"), () -> VERSION, VERSION::equals, VERSION::equals);
 
@@ -120,6 +122,21 @@ public final class Packets {
         void write(FriendlyByteBuf buffer) { buffer.writeVarLong(wholeTmu); }
     }
 
+    public record ArcaneStrike(ResourceLocation dimension, Vec3 impact, long seed) {
+        static ArcaneStrike read(FriendlyByteBuf buffer) {
+            return new ArcaneStrike(buffer.readResourceLocation(),
+                    new Vec3(buffer.readDouble(), buffer.readDouble(), buffer.readDouble()), buffer.readLong());
+        }
+
+        void write(FriendlyByteBuf buffer) {
+            buffer.writeResourceLocation(dimension);
+            buffer.writeDouble(impact.x);
+            buffer.writeDouble(impact.y);
+            buffer.writeDouble(impact.z);
+            buffer.writeLong(seed);
+        }
+    }
+
     static void register() {
         CHANNEL.messageBuilder(Request.class, 0, NetworkDirection.PLAY_TO_SERVER)
                 .encoder(Request::write).decoder(Request::read)
@@ -141,6 +158,10 @@ public final class Packets {
                 .encoder(Balance::write).decoder(Balance::read)
                 .consumerMainThread((balance, context) ->
                         DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ClientPackets.receiveBalance(balance.wholeTmu()))).add();
+        CHANNEL.messageBuilder(ArcaneStrike.class, 4, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(ArcaneStrike::write).decoder(ArcaneStrike::read)
+                .consumerMainThread((strike, context) ->
+                        DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ClientPackets.receiveStrike(strike))).add();
     }
 
     static void sendPrices(ServerPlayer player, PriceSheet sheet) {
@@ -149,6 +170,13 @@ public final class Packets {
 
     static void sendBalance(ServerPlayer player, long amount) {
         CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), new Balance(amount));
+    }
+
+    static void sendArcaneStrike(ServerLevel level, Vec3 impact) {
+        if (level.players().isEmpty()) return;
+        var target = new PacketDistributor.TargetPoint(impact.x, impact.y, impact.z, 64, level.dimension());
+        CHANNEL.send(PacketDistributor.NEAR.with(() -> target),
+                new ArcaneStrike(level.dimension().location(), impact, level.random.nextLong()));
     }
 
     static void send(ServerPlayer player, Snapshot snapshot) {
