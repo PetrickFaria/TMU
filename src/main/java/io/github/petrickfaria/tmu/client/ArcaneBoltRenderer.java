@@ -1,6 +1,8 @@
 package io.github.petrickfaria.tmu.client;
 
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.math.Matrix4f;
 import io.github.petrickfaria.tmu.Packets;
 import io.github.petrickfaria.tmu.Tmu;
@@ -8,6 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.RenderStateShard;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.phys.Vec3;
@@ -21,9 +24,26 @@ import net.minecraftforge.fml.common.Mod;
 public final class ArcaneBoltRenderer {
     private static final int LIFETIME = 10;
     private static final List<Bolt> BOLTS = new ArrayList<>();
-    private static final RenderType LIGHTNING = RenderType.lightning();
+    private static final RenderType LIGHTNING = BoltStyle.create();
 
     private record Bolt(ClientLevel level, long start, Vec3 impact, List<Vec3> trunk, List<Vec3> fork) {}
+
+    private static final class BoltStyle extends RenderStateShard {
+        private BoltStyle() { super("tmu_arcane_bolt", () -> {}, () -> {}); }
+
+        static RenderType create() {
+            // Blend the gold over the sky so the bolt retains its hue in daylight.
+            var state = RenderType.CompositeState.builder()
+                    .setShaderState(RENDERTYPE_LIGHTNING_SHADER)
+                    .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
+                    .setCullState(NO_CULL)
+                    .setWriteMaskState(COLOR_WRITE)
+                    .setOutputState(WEATHER_TARGET)
+                    .createCompositeState(false);
+            return RenderType.create("tmu_arcane_bolt", DefaultVertexFormat.POSITION_COLOR,
+                    VertexFormat.Mode.QUADS, 256, false, true, state);
+        }
+    }
 
     private ArcaneBoltRenderer() {}
 
@@ -61,8 +81,8 @@ public final class ArcaneBoltRenderer {
             pose.pushPose();
             pose.translate(offset.x, offset.y, offset.z);
             var matrix = pose.last().pose();
-            strip(vertices, matrix, bolt.trunk(), .16f, .59f, .07f, .32f * fade);
-            strip(vertices, matrix, bolt.trunk(), .057f, .81f, .23f, .83f * fade);
+            strip(vertices, matrix, bolt.trunk(), .16f, .59f, .07f, .31f * fade);
+            strip(vertices, matrix, bolt.trunk(), .057f, .85f, .24f, .96f * fade);
             strip(vertices, matrix, bolt.fork(), .034f, .71f, .14f, .68f * fade);
             pose.popPose();
         }
