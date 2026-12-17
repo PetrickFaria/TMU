@@ -1,7 +1,10 @@
 package io.github.petrickfaria.tmu;
 
+import java.awt.image.BufferedImage;
+import java.io.IOException;
 import java.util.UUID;
 import java.util.function.Consumer;
+import javax.imageio.ImageIO;
 import com.mojang.authlib.GameProfile;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -39,6 +42,52 @@ public final class TmuArcaneGameTests {
     private static final long COST = 1_000_000L * Prices.UNITS_PER_TMU;
 
     private TmuArcaneGameTests() {}
+
+    @GameTest(template = "arcane_arena")
+    public static void arcaneTexturesCoverEveryModelFace(GameTestHelper test) throws IOException {
+        var body = readTexture("body");
+        var runes = readTexture("runes");
+        check(body.getWidth() == 128 && body.getHeight() == 128
+                && runes.getWidth() == 128 && runes.getHeight() == 128, "Unexpected Arcane texture dimensions");
+
+        // Box origins and dimensions in the IronGolemModel layer definition.
+        int[][] boxes = {{0, 0, 8, 10, 8}, {24, 0, 2, 4, 2}, {0, 40, 18, 12, 11}, {0, 70, 9, 5, 6},
+                {60, 21, 4, 30, 6}, {60, 58, 4, 30, 6}, {37, 0, 6, 16, 5}, {60, 0, 6, 16, 5}};
+        for (var box : boxes) {
+            int u = box[0], v = box[1], width = box[2], height = box[3], depth = box[4];
+            check(opaque(body, u + depth, v, 2 * width, depth)
+                            && opaque(body, u, v + depth, 2 * (width + depth), height),
+                    "Arcane body has a transparent pixel on a mapped face");
+        }
+        for (var image : new BufferedImage[]{body, runes}) {
+            for (int y = 0; y < image.getHeight(); y++) {
+                for (int x = 0; x < image.getWidth(); x++) {
+                    int pixel = image.getRGB(x, y);
+                    int red = (pixel >>> 16) & 255, green = (pixel >>> 8) & 255, blue = pixel & 255;
+                    check((pixel >>> 24) == 0 || (red >= green && green >= blue && blue < 245),
+                            "Arcane texture has a visible non-gold pixel at " + x + "," + y);
+                }
+            }
+        }
+        test.succeed();
+    }
+
+    private static BufferedImage readTexture(String name) throws IOException {
+        try (var stream = TmuArcaneGameTests.class.getResourceAsStream(
+                "/assets/tmu/textures/entity/arcane_golem/" + name + ".png")) {
+            if (stream == null) throw new IOException("Missing Arcane texture " + name);
+            return ImageIO.read(stream);
+        }
+    }
+
+    private static boolean opaque(BufferedImage image, int x, int y, int width, int height) {
+        for (int row = y; row < y + height; row++) {
+            for (int column = x; column < x + width; column++) {
+                if (image.getRGB(column, row) >>> 24 != 255) return false;
+            }
+        }
+        return true;
+    }
 
     @GameTest(template = "arcane_arena")
     public static void exactGolemChargeAndCommittedState(GameTestHelper test) {

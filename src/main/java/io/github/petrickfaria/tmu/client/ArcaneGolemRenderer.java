@@ -3,9 +3,8 @@ package io.github.petrickfaria.tmu.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Vector3f;
+import io.github.petrickfaria.tmu.ArcaneGolem;
 import io.github.petrickfaria.tmu.Tmu;
-import net.minecraft.client.model.IronGolemModel;
-import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -14,23 +13,22 @@ import net.minecraft.client.renderer.entity.MobRenderer;
 import net.minecraft.client.renderer.entity.layers.EyesLayer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.entity.animal.IronGolem;
 
-final class ArcaneGolemRenderer extends MobRenderer<IronGolem, IronGolemModel<IronGolem>> {
-    private static final ResourceLocation BODY = Tmu.id("textures/entity/arcane_golem.png");
-    private static final RenderType RUNES = RenderType.eyes(Tmu.id("textures/entity/arcane_golem_runes.png"));
+final class ArcaneGolemRenderer extends MobRenderer<ArcaneGolem, ArcaneGolemModel> {
+    private static final ResourceLocation BODY = Tmu.id("textures/entity/arcane_golem/body.png");
+    private static final RenderType RUNES = RenderType.eyes(Tmu.id("textures/entity/arcane_golem/runes.png"));
     private static final RenderType AURA = RenderType.entityTranslucentEmissive(Tmu.id("textures/entity/arcane_circle.png"));
 
     ArcaneGolemRenderer(EntityRendererProvider.Context context) {
-        super(context, new IronGolemModel<>(context.bakeLayer(ModelLayers.IRON_GOLEM)), .7f);
+        super(context, new ArcaneGolemModel(context.bakeLayer(ArcaneGolemModel.LAYER)), .7f);
         addLayer(new EyesLayer<>(this) {
             @Override public RenderType renderType() { return RUNES; }
         });
     }
 
-    @Override public ResourceLocation getTextureLocation(IronGolem golem) { return BODY; }
+    @Override public ResourceLocation getTextureLocation(ArcaneGolem golem) { return BODY; }
 
-    @Override public void render(IronGolem golem, float yaw, float partialTick, PoseStack pose,
+    @Override public void render(ArcaneGolem golem, float yaw, float partialTick, PoseStack pose,
                                  MultiBufferSource buffers, int light) {
         super.render(golem, yaw, partialTick, pose, buffers, light);
         if (golem.isInvisible()) return;
