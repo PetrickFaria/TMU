@@ -5,7 +5,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
-import net.minecraft.world.entity.animal.IronGolem;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTab;
@@ -17,7 +16,7 @@ import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.common.extensions.IForgeMenuType;
 import net.minecraftforge.event.server.ServerAboutToStartEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
-import net.minecraftforge.event.server.ServerStartingEvent;
+import net.minecraftforge.event.server.ServerStartedEvent;
 import net.minecraftforge.event.OnDatapackSyncEvent;
 import net.minecraftforge.event.entity.EntityAttributeCreationEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
@@ -67,19 +66,16 @@ public final class Tmu {
         bus.addListener(TmuGameTests::register);
         var forge = MinecraftForge.EVENT_BUS;
         forge.register(ArcaneTransformation.class);
+        forge.addListener(TmuPriceCommands::register);
         forge.addListener((ServerAboutToStartEvent event) -> Prices.reset());
-        forge.addListener((ServerStartingEvent event) -> {
-            var server = event.getServer();
-            Prices.load(server.getRecipeManager(), server.getResourceManager());
-        });
+        forge.addListener((ServerStartedEvent event) -> Prices.load(event.getServer()));
         forge.addListener(EventPriority.LOWEST, (OnDatapackSyncEvent event) -> {
-            if (event.getPlayer() == null) {
-                var server = event.getPlayerList().getServer();
-                Prices.load(server.getRecipeManager(), server.getResourceManager());
+            if (event.getPlayer() != null) {
+                Packets.sendPrices(event.getPlayer(), new Packets.PriceSheet(Prices.table()));
+            } else {
+                Prices.load(event.getPlayerList().getServer());
+                Packets.broadcastPrices(event.getPlayerList());
             }
-            var sheet = new Packets.PriceSheet(Prices.table());
-            if (event.getPlayer() != null) Packets.sendPrices(event.getPlayer(), sheet);
-            else event.getPlayerList().getPlayers().forEach(player -> Packets.sendPrices(player, sheet));
         });
         forge.addListener((PlayerEvent.PlayerLoggedInEvent event) -> {
             if (event.getEntity() instanceof ServerPlayer player) TmuPlayerData.syncBalance(player);

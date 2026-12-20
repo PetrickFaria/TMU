@@ -33,6 +33,7 @@ public final class TmuGameTests {
         event.register(TmuDiscoveryGameTests.class);
         event.register(TmuBalanceGameTests.class);
         event.register(TmuArcaneGameTests.class);
+        event.register(TmuPriceGameTests.class);
     }
 
     @GameTest(template = "empty")
@@ -141,7 +142,7 @@ public final class TmuGameTests {
         var id = java.util.UUID.randomUUID();
         var snapshot = new Packets.Snapshot(4, id, Long.MAX_VALUE, DIRT, 3, true,
                 List.of(new Packets.Entry(DIRT, 16, true), new Packets.Entry(FRAG, 800, false, true)));
-        var request = new Packets.Request(4, id, 3, Packets.Action.ORDER, DIRT, 5);
+        var request = new Packets.Request(4, id, 3, Packets.Action.ORDER, DIRT, 5, 16);
         var unlock = new Packets.Request(4, id, 4, Packets.Action.UNLOCK, FRAG, 0, 800);
         var mode = new Packets.Request(4, id, 5, Packets.Action.SET_DISCOVERY_MODE, null, 1);
         var buffer = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
@@ -169,7 +170,8 @@ public final class TmuGameTests {
 
     private static boolean submit(TmuMenu menu, net.minecraft.world.entity.player.Player player, long sequence,
                                   Packets.Action action, ResourceLocation item, int quantity) {
-        return menu.handle(new Packets.Request(menu.containerId, menu.session(), sequence, action, item, quantity), player);
+        long expectedCost = action == Packets.Action.ORDER ? Prices.price(item) : 0;
+        return menu.handle(new Packets.Request(menu.containerId, menu.session(), sequence, action, item, quantity, expectedCost), player);
     }
 
     @GameTest(template = "empty")
@@ -401,20 +403,20 @@ public final class TmuGameTests {
         var locale = Locale.forLanguageTag("pt-BR");
         PriceTooltip.append(lines, sample, cost, locale);
         PriceTooltip.append(lines, sample, cost, locale);
-        check(lines.size() == 5 && lines.get(0) == original
-                && lines.get(4).equals(net.minecraft.network.chat.Component.translatable("tooltip.tmu.generated")
+        check(lines.size() == 7 && lines.get(0) == original
+                && lines.get(6).equals(net.minecraft.network.chat.Component.translatable("tooltip.tmu.generated")
                         .withStyle(net.minecraft.ChatFormatting.GRAY)), "Tooltip text was duplicated or replaced");
         var price = (net.minecraft.network.chat.contents.TranslatableContents) lines.get(1).getContents();
-        var returned = (net.minecraft.network.chat.contents.TranslatableContents) lines.get(2).getContents();
+        var returned = (net.minecraft.network.chat.contents.TranslatableContents) lines.get(3).getContents();
         var value = (net.minecraft.network.chat.Component) price.getArgs()[0];
         var returnValue = (net.minecraft.network.chat.Component) returned.getArgs()[0];
         check(price.getKey().equals("tooltip.tmu.value") && lines.get(1).getStyle().getColor().getValue() == 0xD45CFF
-                && lines.get(2).getStyle().getColor().getValue() == 0xD45CFF
+                && lines.get(3).getStyle().getColor().getValue() == 0xD45CFF
                 && value.getStyle().getColor().getValue() == 0xFFE22E
                 && returnValue.getStyle().getColor().getValue() == 0xFFE22E,
                 "Tooltip labels and amounts lost their separate colors");
         check(value.getString().equals("8.190") && returnValue.getString().equals("6.143")
-                && Prices.redemption(sample) == 98280, "Tooltip diverged from the server or showed a stack total");
+                && Prices.redemption(sample) == 98280, "Tooltip unit price or return diverged from the server");
 
         lines.clear();
         lines.add(original);

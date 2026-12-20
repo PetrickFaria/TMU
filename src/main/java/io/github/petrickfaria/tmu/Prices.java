@@ -14,6 +14,7 @@ import java.util.Locale;
 import java.util.Map;
 import net.minecraft.core.Registry;
 import net.minecraft.nbt.Tag;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
@@ -32,7 +33,9 @@ import net.minecraftforge.registries.ForgeRegistries;
 
 public final class Prices {
     public static final int UNITS_PER_TMU = 16;
+    static final long MAX_ADMIN_TMU = Long.MAX_VALUE / UNITS_PER_TMU;
     public static final String GENERATED = "tmu_generated";
+    private static Map<ResourceLocation, Long> defaultPrices = Map.of();
     private static Map<ResourceLocation, Long> prices = Map.of();
     private static Map<ResourceLocation, Long> unlockPrices = Map.of();
     private static int revision;
@@ -40,6 +43,7 @@ public final class Prices {
     private Prices() {}
 
     static void reset() {
+        defaultPrices = Map.of();
         prices = Map.of();
         unlockPrices = Map.of();
         revision++;
@@ -54,10 +58,13 @@ public final class Prices {
     static long unlockPrice(ResourceLocation id) { return id == null ? 0 : unlockPrices.getOrDefault(id, 0L); }
 
     static boolean commercialItem(Item item) {
-        return item != null && !(item instanceof GameMasterBlockItem) && !(item instanceof DebugStickItem)
-                && item != Items.BARRIER && item != Items.LIGHT && item != Items.STRUCTURE_VOID
-                && item != Items.KNOWLEDGE_BOOK && item != Items.COMMAND_BLOCK_MINECART
-                && supportedStack(new ItemStack(item));
+        return item != null && !restrictedItem(item) && supportedStack(new ItemStack(item));
+    }
+
+    static boolean restrictedItem(Item item) {
+        return item instanceof GameMasterBlockItem || item instanceof DebugStickItem
+                || item == Items.BARRIER || item == Items.LIGHT || item == Items.STRUCTURE_VOID
+                || item == Items.KNOWLEDGE_BOOK || item == Items.COMMAND_BLOCK_MINECART;
     }
 
     static long redemption(ItemStack stack) {
@@ -65,7 +72,7 @@ public final class Prices {
     }
 
     public static long redemption(ItemStack stack, long unitPrice) {
-        if (unitPrice <= 0 || !supportedStack(stack)) return 0;
+        if (unitPrice <= 0 || restrictedItem(stack.getItem()) || !supportedStack(stack)) return 0;
         int damage = stack.isDamageableItem() ? stack.getDamageValue() : 0;
         long value = unitPrice;
         if (damage > 0) {
@@ -124,7 +131,9 @@ public final class Prices {
         }
     }
 
-    static void load(RecipeManager manager, ResourceManager resources) {
+    static void load(MinecraftServer server) {
+        RecipeManager manager = server.getRecipeManager();
+        ResourceManager resources = server.getResourceManager();
         var references = seedReferences();
         var live = ProjectEPrices.read();
         live.forEach((item, emc) -> {
@@ -162,19 +171,28 @@ public final class Prices {
         }
 
         var resolved = new HashMap<ResourceLocation, Long>();
-        var forUnlock = new HashMap<ResourceLocation, Long>();
         derived.forEach((item, raw) -> {
             long units = quantize(raw);
             if (units <= 0) return;
             var id = ForgeRegistries.ITEMS.getKey(item);
             resolved.put(id, units);
-            if (commercialItem(item)) forUnlock.put(id, units);
+        });
+        defaultPrices = Map.copyOf(resolved);
+        applyAdministrativePrices(TmuPriceData.get(server));
+        LogUtils.getLogger().info("TMU prices loaded: {} items ({} fixed references, {} live ProjectE values)",
+                prices.size(), references.size(), live.size());
+    }
+
+    static void applyAdministrativePrices(TmuPriceData data) {
+        var resolved = new HashMap<>(defaultPrices);
+        data.applyTo(resolved);
+        var forUnlock = new HashMap<ResourceLocation, Long>();
+        resolved.forEach((id, units) -> {
+            if (commercialItem(ForgeRegistries.ITEMS.getValue(id))) forUnlock.put(id, units);
         });
         prices = Map.copyOf(resolved);
         unlockPrices = Map.copyOf(forUnlock);
         revision++;
-        LogUtils.getLogger().info("TMU prices loaded: {} items ({} fixed references, {} live ProjectE values)",
-                prices.size(), references.size(), live.size());
     }
 
     static void applyOverrides(JsonObject overrides, Map<Item, BigDecimal> references) {

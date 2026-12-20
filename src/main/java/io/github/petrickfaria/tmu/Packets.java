@@ -10,6 +10,7 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.players.PlayerList;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.fml.DistExecutor;
@@ -19,7 +20,7 @@ import net.minecraftforge.network.PacketDistributor;
 import net.minecraftforge.network.simple.SimpleChannel;
 
 public final class Packets {
-    private static final String VERSION = "9";
+    private static final String VERSION = "10";
     private static final SimpleChannel CHANNEL =
             NetworkRegistry.newSimpleChannel(Tmu.id("main"), () -> VERSION, VERSION::equals, VERSION::equals);
 
@@ -29,6 +30,7 @@ public final class Packets {
         OPEN_CATALOG, BACK, SELECT, ORDER, TOGGLE_FAVORITE, SET_CATALOG_ORDER, SET_DISCOVERY_MODE, UNLOCK;
 
         boolean hasQuantity() { return this == ORDER || this == SET_CATALOG_ORDER || this == SET_DISCOVERY_MODE; }
+        boolean hasExpectedCost() { return this == ORDER || this == UNLOCK; }
 
         boolean hasItem() {
             return this == SELECT || this == ORDER || this == TOGGLE_FAVORITE || this == UNLOCK;
@@ -53,7 +55,7 @@ public final class Packets {
             Action action = buffer.readEnum(Action.class);
             ResourceLocation item = action.hasItem() ? buffer.readResourceLocation() : null;
             int quantity = action.hasQuantity() ? buffer.readUnsignedByte() : 0;
-            long expectedCost = action == Action.UNLOCK ? buffer.readVarLong() : 0;
+            long expectedCost = action.hasExpectedCost() ? buffer.readVarLong() : 0;
             return new Request(menuId, session, sequence, action, item, quantity, expectedCost);
         }
         void write(FriendlyByteBuf buffer) {
@@ -63,7 +65,7 @@ public final class Packets {
             buffer.writeEnum(action);
             if (action.hasItem()) buffer.writeResourceLocation(item);
             if (action.hasQuantity()) buffer.writeByte(quantity);
-            if (action == Action.UNLOCK) buffer.writeVarLong(expectedCost);
+            if (action.hasExpectedCost()) buffer.writeVarLong(expectedCost);
         }
     }
 
@@ -166,6 +168,14 @@ public final class Packets {
 
     static void sendPrices(ServerPlayer player, PriceSheet sheet) {
         CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), sheet);
+    }
+
+    static void broadcastPrices(PlayerList players) {
+        var sheet = new PriceSheet(Prices.table());
+        for (var player : players.getPlayers()) {
+            sendPrices(player, sheet);
+            if (player.containerMenu instanceof TmuMenu menu) menu.broadcastChanges();
+        }
     }
 
     static void sendBalance(ServerPlayer player, long amount) {

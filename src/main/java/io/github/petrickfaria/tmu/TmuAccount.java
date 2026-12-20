@@ -168,7 +168,7 @@ final class TmuAccount {
 
     static ItemStack generatedStack(ResourceLocation id) {
         var item = ForgeRegistries.ITEMS.getValue(id);
-        if (item == null) return ItemStack.EMPTY;
+        if (item == null || Prices.restrictedItem(item)) return ItemStack.EMPTY;
         ItemStack stack = new ItemStack(item);
         if (!stack.isEmpty()) stack.getOrCreateTag().putBoolean(Prices.GENERATED, true);
         return stack;

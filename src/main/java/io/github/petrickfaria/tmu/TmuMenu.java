@@ -149,7 +149,8 @@ public final class TmuMenu extends AbstractContainerMenu {
                 return catalogOpen && account.unlock(request.item(), request.expectedCost());
             }
             case ORDER -> {
-                if (catalogOpen || request.item() == null || !request.item().equals(account.selection())) return false;
+                if (catalogOpen || request.item() == null || !request.item().equals(account.selection())
+                        || request.expectedCost() != Prices.price(request.item())) return false;
                 return account.produce(request.item(), request.quantity()) > 0;
             }
         }
@@ -207,10 +208,16 @@ public final class TmuMenu extends AbstractContainerMenu {
     }
 
     public void requestUnlock(Packets.Entry entry) {
-        if (snapshot != null && entry.locked()) {
-            Packets.request(new Packets.Request(containerId, snapshot.session(), ++lastRequest,
-                    Packets.Action.UNLOCK, entry.id(), 0, entry.cost()));
-        }
+        if (entry.locked()) requestPurchase(Packets.Action.UNLOCK, entry, 0);
+    }
+
+    public void requestOrder(Packets.Entry entry, int quantity) {
+        if (!entry.locked()) requestPurchase(Packets.Action.ORDER, entry, quantity);
+    }
+
+    private void requestPurchase(Packets.Action action, Packets.Entry entry, int quantity) {
+        if (snapshot != null) Packets.request(new Packets.Request(containerId, snapshot.session(), ++lastRequest,
+                action, entry.id(), quantity, entry.cost()));
     }
 
     public boolean request(Packets.Action action, ResourceLocation item, int quantity) {

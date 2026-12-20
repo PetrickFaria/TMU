@@ -244,7 +244,8 @@ public final class TmuDiscoveryGameTests {
     }
 
     private static boolean send(TmuMenu menu, Player player, long sequence, Packets.Action action, ResourceLocation item, int value) {
-        return menu.handle(new Packets.Request(menu.containerId, menu.session(), sequence, action, item, value), player);
+        long expectedCost = action == Packets.Action.ORDER ? Prices.price(item) : 0;
+        return menu.handle(new Packets.Request(menu.containerId, menu.session(), sequence, action, item, value, expectedCost), player);
     }
 
     private static boolean unlock(TmuMenu menu, Player player, long sequence, ResourceLocation item, long price) {

@@ -58,7 +58,7 @@ public final class TmuScreen extends TmuContainerScreen {
 
     private void buy(int index) {
         var entry = selection();
-        if (entry != null) menu.request(Packets.Action.ORDER, entry.id(), index);
+        if (entry != null) menu.requestOrder(entry, index);
     }
 
     @Override protected void containerTick() {

@@ -1,10 +1,10 @@
 # Transmutação Universal
 
-Mod 1.7.2 para **Minecraft Java 1.19.2**, **Forge 43.5.0** e **Java 17**.
+Mod 1.8.0 para **Minecraft Java 1.19.2**, **Forge 43.5.0** e **Java 17**.
 
 ## Instalação e uso
 
-Coloque `tmu-1.7.2.jar` em `mods/` no cliente e no servidor Forge. O ProjectE é opcional. Quando instalado no servidor, o TMU também usa o EMC de itens registrados que ainda precisam de uma referência.
+Coloque `tmu-1.8.0.jar` em `mods/` no cliente e no servidor Forge. O ProjectE é opcional. Quando instalado no servidor, o TMU também usa o EMC de itens registrados que ainda precisam de uma referência.
 
 Monte o TMU com quatro blocos de obsidiana, duas barras de ouro, dois pós de redstone e um fragmento de ametista na seguinte configuração.
 
@@ -41,14 +41,22 @@ A conta e o registro de cada transferência ficam juntos no arquivo `data/tmu_pl
 - A [tabela de referência inicial](src/main/resources/tmu/emc.json) usa `defaults.json` e `metals.json` do [ProjectE para Minecraft 1.19.2](https://github.com/sinkillerj/ProjectE/tree/97d51a5a675d46c2106682de21c3a364d14e6a6c/src/datagen/generated/data/projecte/pe_custom_conversions). A [tabela complementar](src/main/resources/tmu/projecte-vanilla.json) registra o EMC dos itens vanilla na API do [ProjectE PE1.1.0 para Forge 1.19.2](https://www.curseforge.com/minecraft/mc-mods/projecte/files/4860858), com a [licença MIT](src/main/resources/tmu/PROJECTE-LICENSE.txt).
 - O servidor preserva a tabela inicial, consulta o ProjectE instalado para completar as referências e usa a tabela complementar vanilla quando faltam valores. Em seguida, pode derivar valores adicionais de receitas comuns de bancada, forno e cortador de pedra com ingredientes precificados e sem recipientes retornáveis. Vale o múltiplo de cinco mais próximo a partir de 10, com empate para cima. Valores menores que 10 são exatos quando representáveis em quartos de TMU. A planilha `run-gametest/economia-tmu.tsv` verifica preços, tooltips e depósitos.
 
-- O preço unitário aparece no tooltip. Para ferramentas com desgaste, o retorno é proporcional à durabilidade restante e arredondado para baixo ao quarto de TMU. Itens com encantamentos, dados personalizados ou capacidades Forge serializadas permanecem na pilha. Baldes cheios e mapas preenchidos mantêm a proteção contra perda de conteúdo. Valores que dependem de NBT, como encantamentos ou variantes de poções, não são usados como preço-base do item registrado.
+- O tooltip mostra o preço unitário e, a partir de duas unidades, o valor total da pilha. Para ferramentas com desgaste, o retorno é proporcional à durabilidade restante e arredondado para baixo ao quarto de TMU. Itens com encantamentos, dados personalizados ou capacidades Forge serializadas permanecem na pilha. Baldes cheios e mapas preenchidos mantêm a proteção contra perda de conteúdo. O preço-base é vinculado ao ID do item.
 - O Bloco de Grama usa a conversão do ProjectE de duas Terras. O Ferro Bruto usa a equivalência de sua receita vanilla de fundição, uma unidade para uma barra, sem o custo do combustível.
-- Itens produzidos custam 100% e devolvem 75% quando a pilha marcada é depositada no TMU. O retorno exato da pilha entra no saldo acumulado e o total é arredondado ao inteiro mais próximo, com empate para cima. Quatro itens de 10 TMU devolvem 30 TMU em uma pilha ou em depósitos separados. O tooltip mostra o valor arredondado de uma unidade. A conta guarda o saldo exato em dezesseis avos de TMU, inclusive ao reiniciar o mundo, e aplica o preço exato às compras. Os valores-base da planilha de auditoria continuam exatos.
+- Itens produzidos custam 100% e devolvem 75% quando a pilha marcada é depositada no TMU. O retorno exato da pilha entra no saldo acumulado e o total é arredondado ao inteiro mais próximo, com empate para cima. Quatro itens de 10 TMU devolvem 30 TMU em uma pilha ou em depósitos separados. O tooltip mostra também o retorno unitário e o retorno total da pilha marcada. A conta guarda o saldo exato em dezesseis avos de TMU, inclusive ao reiniciar o mundo, e aplica o preço exato às compras. Os valores-base da planilha de auditoria continuam exatos.
 - A marca de procedência persiste em cópias, ao dividir pilhas e ao salvar o inventário. Itens marcados podem ser usados nas mesmas interações e receitas dos equivalentes vanilla. Quando o jogo consome a pilha e cria outra, como ao fabricar ou recolher um bloco quebrado, a marca não é transferida ao novo item.
 
 ## Preços personalizados
 
-Um datapack pode substituir valores individuais em `data/tmu/prices.json` com um objeto JSON como `{"minecraft:iron_ingot": 300, "minecraft:diamond": 0}`. Os valores passam pelo arredondamento normal. Zero desabilita o item e Fragmentita continua valendo 50 TMU. Use `/reload` para atualizar o servidor e os tooltips dos jogadores conectados.
+Segure o item na mão principal para consultar ou ajustar o preço por unidade.
+
+- `/tmu get` consulta o preço vigente. Qualquer jogador pode usar.
+- `/tmu set <valor>` define um preço inteiro positivo e informa o valor aplicado após arredondar. Requer operador de nível 2.
+- `/tmu reset` remove o preço personalizado e restaura a referência vigente, se houver. Requer operador de nível 2.
+
+O servidor salva os ajustes por ID de registro nos dados do mundo e atualiza o catálogo e os tooltips dos jogadores conectados. Os ajustes têm prioridade sobre os valores automáticos e podem substituir os 50 TMU padrão da Fragmentita. A atualização de uma referência afeta o item escolhido. Os demais preços padrão continuam sendo calculados pela tabela e pelas receitas.
+
+Um datapack ainda pode substituir referências em `data/tmu/prices.json` com um objeto como `{"minecraft:iron_ingot": 300, "minecraft:diamond": 0}`. Zero desabilita a referência do item. Use `/reload` para atualizar a tabela e conservar os ajustes administrativos.
 
 ## Desenvolvimento
 
@@ -60,4 +68,4 @@ Use o checkout existente e execute com Java 17.
 ./gradlew runClient
 ```
 
-O JAR reobfuscado fica em `build/libs/tmu-1.7.2.jar`. O workflow do GitHub Actions compila, roda os GameTests e publica o JAR como artefato do commit.
+O JAR reobfuscado fica em `build/libs/tmu-1.8.0.jar`. O workflow do GitHub Actions compila, roda os GameTests e publica o JAR como artefato do commit.
