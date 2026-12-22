@@ -1,35 +1,45 @@
 plugins {
     id 'java'
-    id 'net.minecraftforge.gradle' version '6.0.54'
+    id 'net.minecraftforge.gradle' version '7.0.17'
 }
 
 group = 'io.github.petrickfaria.tmu'
-version = '1.8.0'
-java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+version = '26.4.1-1.0.0'
+java.toolchain.languageVersion = JavaLanguageVersion.of(25)
 
 minecraft {
-    mappings channel: 'official', version: '1.19.2'
     runs {
         configureEach {
-            workingDirectory project.file('run')
-            property 'forge.logging.console.level', 'info'
-            property 'forge.enabledGameTestNamespaces', 'tmu'
-            mods { tmu { source sourceSets.main } }
+            workingDir = layout.projectDirectory.dir('run-26.4.1/client')
+            systemProperty 'eventbus.api.strictRuntimeChecks', 'true'
+            systemProperty 'forge.enabledGameTestNamespaces', 'tmu'
         }
-        client {}
-        server { args '--nogui' }
-        gameTestServer { workingDirectory project.file('run-gametest') }
+        register('client')
+        register('server') {
+            workingDir = layout.projectDirectory.dir('run-26.4.1/server')
+            args '--nogui'
+        }
+        register('gameTestServer') {
+            workingDir = layout.projectDirectory.dir('run-26.4.1/game-test')
+            args '--tests', 'tmu:*'
+        }
     }
 }
 
 repositories {
+    minecraft.mavenizer(it)
+    maven fg.forgeMaven
+    maven fg.minecraftLibsMaven
     mavenCentral()
 }
 dependencies {
-    minecraft 'net.minecraftforge:forge:1.19.2-43.5.0'
+    implementation minecraft.dependency('net.minecraftforge:forge:26.4.1-68.0.1')
+    annotationProcessor 'net.minecraftforge:eventbus-validator:7.0.6'
 }
-tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.compilerArgs += ['-Xmaxerrs', '500']
+}
 tasks.named('jar', Jar).configure {
     manifest.attributes('Implementation-Version': project.version)
-    finalizedBy 'reobfJar'
 }
