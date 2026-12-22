@@ -6,43 +6,39 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.WeakHashMap;
-import com.mojang.math.Vector3f;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.animal.IronGolem;
+import net.minecraft.world.entity.animal.golem.IronGolem;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.pattern.BlockPattern;
 import net.minecraft.world.level.block.state.pattern.BlockPatternBuilder;
 import net.minecraft.world.level.block.state.pattern.BlockInWorld;
-import net.minecraft.world.level.material.Material;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.util.FakePlayer;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import net.minecraftforge.event.level.BlockEvent;
-import net.minecraftforge.eventbus.api.EventPriority;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.eventbus.api.listener.Priority;
 
 public final class ArcaneTransformation {
     static final long COST_TMU = 1_000_000;
     private static final long COST_UNITS = COST_TMU * Prices.UNITS_PER_TMU;
     private static final double RADIUS = 7;
-    private static final DustParticleOptions GOLD = new DustParticleOptions(new Vector3f(1, .71f, .13f), 1.1f);
+    private static final DustParticleOptions GOLD = new DustParticleOptions(0xffb521, 1.1f);
     // Same T pattern and matching order as the vanilla carved-pumpkin block.
     private static final BlockPattern IRON_FRAME =
             BlockPatternBuilder.start().aisle("~^~", "###", "~#~")
                     .where('^', BlockInWorld.hasState(ArcaneTransformation::isPumpkin))
                     .where('#', BlockInWorld.hasState(state -> state.is(Blocks.IRON_BLOCK)))
-                    .where('~', BlockInWorld.hasState(state -> state.getMaterial() == Material.AIR)).build();
+                    .where('~', BlockInWorld.hasState(BlockState::isAir)).build();
     private static final Map<ServerLevel, Map<BlockPos, BlockEvent.EntityPlaceEvent>> MANUAL_HEADS = new WeakHashMap<>();
     private static final Set<UUID> CONVERTING = new HashSet<>();
 
@@ -52,10 +48,16 @@ public final class ArcaneTransformation {
         return state.is(Blocks.CARVED_PUMPKIN) || state.is(Blocks.JACK_O_LANTERN);
     }
 
-    @SubscribeEvent(priority = EventPriority.LOWEST)
+    static void register() {
+        BlockEvent.EntityPlaceEvent.BUS.addListener(Priority.LOWEST, ArcaneTransformation::placed);
+        EntityJoinLevelEvent.BUS.addListener(ArcaneTransformation::joined);
+        TickEvent.LevelTickEvent.Post.BUS.addListener(ArcaneTransformation::endTick);
+        LivingHurtEvent.BUS.addListener(ArcaneTransformation::damage);
+    }
+
     public static void placed(BlockEvent.EntityPlaceEvent event) {
         if (!(event.getLevel() instanceof ServerLevel level) || !(event.getEntity() instanceof ServerPlayer player)
-                || player instanceof FakePlayer || !isPumpkin(event.getPlacedBlock())
+                || player.connection == null || !isPumpkin(event.getPlacedBlock())
                 || event.getBlockSnapshot().getReplacedBlock().is(event.getPlacedBlock().getBlock())) return;
         var frame = IRON_FRAME.find(level, event.getPos());
         if (frame == null || !frame.getBlock(1, 0, 0).getPos().equals(event.getPos())) return;
@@ -64,25 +66,22 @@ public final class ArcaneTransformation {
         MANUAL_HEADS.computeIfAbsent(level, ignored -> new HashMap<>()).put(feet, event);
     }
 
-    @SubscribeEvent
     public static void joined(EntityJoinLevelEvent event) {
         if (!(event.getLevel() instanceof ServerLevel level) || event.loadedFromDisk()
-                || !(event.getEntity() instanceof IronGolem golem) || golem.getType() != EntityType.IRON_GOLEM
+                || !(event.getEntity() instanceof IronGolem golem) || golem.getType() != net.minecraft.world.entity.EntityTypes.IRON_GOLEM
                 || !golem.isPlayerCreated()) return;
         var placements = MANUAL_HEADS.get(level);
         if (placements == null) return;
         var placement = placements.remove(golem.blockPosition());
-        if (placement != null && !placement.isCanceled()) {
-            golem.getPersistentData().putUUID(ArcaneGolem.CREATOR, placement.getEntity().getUUID());
+        if (placement != null) {
+            golem.getPersistentData().store(ArcaneGolem.CREATOR, UUIDUtil.CODEC, placement.getEntity().getUUID());
         }
     }
 
-    @SubscribeEvent
-    public static void endTick(TickEvent.LevelTickEvent event) {
-        if (event.phase == TickEvent.Phase.END && event.level instanceof ServerLevel level) MANUAL_HEADS.remove(level);
+    public static void endTick(TickEvent.LevelTickEvent.Post event) {
+        if (event.level() instanceof ServerLevel level) MANUAL_HEADS.remove(level);
     }
 
-    @SubscribeEvent
     public static void damage(LivingHurtEvent event) {
         // Vanilla still rolls melee damage and applies normal armor, enchantments, animation and knockback.
         if (event.getSource().getDirectEntity() instanceof ArcaneGolem
@@ -99,9 +98,9 @@ public final class ArcaneTransformation {
         var center = Vec3.atCenterOf(pos);
         // The entity AABB query excludes touching edges. Let the distance check include exactly seven blocks.
         for (var golem : level.getEntitiesOfClass(IronGolem.class, new AABB(center, center).inflate(RADIUS + .01),
-                entity -> entity.getType() == EntityType.IRON_GOLEM && entity.isAlive() && entity.isPlayerCreated()
+                entity -> entity.getType() == net.minecraft.world.entity.EntityTypes.IRON_GOLEM && entity.isAlive() && entity.isPlayerCreated()
                         && entity.getBoundingBox().getCenter().distanceToSqr(center) <= RADIUS * RADIUS
-                        && entity.getPersistentData().hasUUID(ArcaneGolem.CREATOR))) {
+                        && entity.getPersistentData().read(ArcaneGolem.CREATOR, UUIDUtil.CODEC).isPresent())) {
             convert(level, golem);
         }
     }
@@ -109,19 +108,20 @@ public final class ArcaneTransformation {
     private static void convert(ServerLevel level, IronGolem source) {
         if (!source.isAlive() || !CONVERTING.add(source.getUUID())) return;
         try {
-            var creator = source.getPersistentData().getUUID(ArcaneGolem.CREATOR);
+            var creator = source.getPersistentData().read(ArcaneGolem.CREATOR, UUIDUtil.CODEC).orElseThrow();
             var account = TmuPlayerData.get(level).account(creator);
-            if (account.spendIfSuccessful(COST_UNITS, () -> replace(level, source, creator))) {
-                strike(level, source.position());
+            if (account.balance() < COST_UNITS) return;
+            var replacement = ArcaneGolem.from(source, creator);
+            if (replacement != null && account.spendIfSuccessful(COST_UNITS, () -> replace(level, source, replacement))) {
+                strike(level, replacement.getId(), source.position());
             }
         } finally {
             CONVERTING.remove(source.getUUID());
         }
     }
 
-    private static boolean replace(ServerLevel level, IronGolem source, UUID creator) {
-        var replacement = ArcaneGolem.from(source, creator);
-        if (replacement == null || !level.addFreshEntity(replacement) || !replacement.isAlive()) return false;
+    private static boolean replace(ServerLevel level, IronGolem source, ArcaneGolem replacement) {
+        if (!level.addFreshEntity(replacement) || !replacement.isAlive()) return false;
         if (!source.isAlive()) {
             replacement.discard();
             return false;
@@ -129,17 +129,17 @@ public final class ArcaneTransformation {
         var vehicle = source.getVehicle();
         if (vehicle != null) {
             source.stopRiding();
-            replacement.startRiding(vehicle, true);
+            replacement.startRiding(vehicle, true, true);
         }
-        for (var passenger : source.getPassengers()) passenger.startRiding(replacement, true);
+        for (var passenger : source.getPassengers()) passenger.startRiding(replacement, true, true);
         source.discard();
         return true;
     }
 
-    private static void strike(ServerLevel level, Vec3 feet) {
+    private static void strike(ServerLevel level, int entityId, Vec3 feet) {
         double x = feet.x, y = feet.y, z = feet.z;
         var impact = feet.add(0, 1.55, 0);
-        Packets.sendArcaneStrike(level, impact);
+        Packets.sendArcaneStrike(level, entityId, impact);
         level.playSound(null, x, impact.y, z, SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.WEATHER, 2f, 1f);
         for (int i = 0; i < 16; i++) {
             double angle = i * Math.PI / 8;
