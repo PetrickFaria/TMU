@@ -1,10 +1,10 @@
 # Transmutação Universal
 
-Mod 1.8.0 para **Minecraft Java 1.19.2**, **Forge 43.5.0** e **Java 17**.
+Mod 26.4.1-1.0.0 para **Minecraft Java 26.4.1**, **Forge 68.0.1** e **Java 25**. A linha Minecraft 1.19.2 segue disponível na [branch dev/tmu-1.8.0](https://github.com/PetrickFaria/TMU/tree/dev/tmu-1.8.0).
 
 ## Instalação e uso
 
-Coloque `tmu-1.8.0.jar` em `mods/` no cliente e no servidor Forge. O ProjectE é opcional. Quando instalado no servidor, o TMU também usa o EMC de itens registrados que ainda precisam de uma referência.
+Coloque `tmu-26.4.1-1.0.0.jar` em `mods/` no cliente e no servidor Forge. O ProjectE é opcional. Quando instalado no servidor, o TMU também usa o EMC de itens registrados que ainda precisam de uma referência.
 
 Monte o TMU com quatro blocos de obsidiana, duas barras de ouro, dois pós de redstone e um fragmento de ametista na seguinte configuração.
 
@@ -34,12 +34,12 @@ A transformação preserva o nome, a posição, a orientação e o criador. A de
 
 O primeiro jogador a abrir um TMU antigo recebe o saldo, as descobertas, os favoritos e as saídas desse bloco. A seleção antiga é adotada se a conta ainda não tiver uma seleção. Blocos anteriores à 1.4.0 não identificam quem fez os depósitos. Em servidores compartilhados, deixe a primeira abertura para quem deve receber o conteúdo.
 
-A conta e o registro de cada transferência ficam juntos no arquivo `data/tmu_players.dat` do mundo principal, indexados pelo UUID do jogador. Reabrir ou mover um bloco registrado não gera novo crédito. Se o saldo ou as cinco saídas não comportarem os dados antigos, a transferência fica pendente até haver espaço e o bloco ser reaberto.
+A conta e o registro de cada transferência ficam juntos no arquivo `data/tmu/tmu_players.dat` do mundo principal, indexados pelo UUID do jogador. Reabrir ou mover um bloco registrado não gera novo crédito. Se o saldo ou as cinco saídas não comportarem os dados antigos, a transferência fica pendente até haver espaço e o bloco ser reaberto.
 
 ## Economia provisória
 
 - A [tabela de referência inicial](src/main/resources/tmu/emc.json) usa `defaults.json` e `metals.json` do [ProjectE para Minecraft 1.19.2](https://github.com/sinkillerj/ProjectE/tree/97d51a5a675d46c2106682de21c3a364d14e6a6c/src/datagen/generated/data/projecte/pe_custom_conversions). A [tabela complementar](src/main/resources/tmu/projecte-vanilla.json) registra o EMC dos itens vanilla na API do [ProjectE PE1.1.0 para Forge 1.19.2](https://www.curseforge.com/minecraft/mc-mods/projecte/files/4860858), com a [licença MIT](src/main/resources/tmu/PROJECTE-LICENSE.txt).
-- O servidor preserva a tabela inicial, consulta o ProjectE instalado para completar as referências e usa a tabela complementar vanilla quando faltam valores. Em seguida, pode derivar valores adicionais de receitas comuns de bancada, forno e cortador de pedra com ingredientes precificados e sem recipientes retornáveis. Vale o múltiplo de cinco mais próximo a partir de 10, com empate para cima. Valores menores que 10 são exatos quando representáveis em quartos de TMU. A planilha `run-gametest/economia-tmu.tsv` verifica preços, tooltips e depósitos.
+- O servidor preserva a tabela inicial, consulta o ProjectE instalado para completar as referências e usa a tabela complementar vanilla quando faltam valores. Em seguida, pode derivar valores adicionais de receitas comuns de bancada, forno e cortador de pedra com ingredientes precificados e sem recipientes retornáveis. Vale o múltiplo de cinco mais próximo a partir de 10, com empate para cima. Valores menores que 10 são exatos quando representáveis em quartos de TMU. A planilha `run-26.4.1/game-test/economia-tmu.tsv` verifica preços, tooltips e depósitos.
 
 - O tooltip mostra o preço unitário e, a partir de duas unidades, o valor total da pilha. Para ferramentas com desgaste, o retorno é proporcional à durabilidade restante e arredondado para baixo ao quarto de TMU. Itens com encantamentos, dados personalizados ou capacidades Forge serializadas permanecem na pilha. Baldes cheios e mapas preenchidos mantêm a proteção contra perda de conteúdo. O preço-base é vinculado ao ID do item.
 - O Bloco de Grama usa a conversão do ProjectE de duas Terras. O Ferro Bruto usa a equivalência de sua receita vanilla de fundição, uma unidade para uma barra, sem o custo do combustível.
@@ -58,9 +58,13 @@ O servidor salva os ajustes por ID de registro nos dados do mundo e atualiza o c
 
 Um datapack ainda pode substituir referências em `data/tmu/prices.json` com um objeto como `{"minecraft:iron_ingot": 300, "minecraft:diamond": 0}`. Zero desabilita a referência do item. Use `/reload` para atualizar a tabela e conservar os ajustes administrativos.
 
+## Levar dados da versão 1.19.2
+
+Faça uma cópia completa do mundo antes de abri-lo no Minecraft 26.4.1. O TMU mantém seus IDs de registro e importa os arquivos `data/tmu_players.dat` e `data/tmu_prices.dat` para o armazenamento com namespace `data/tmu/`. O importador conserva os originais na cópia e dá precedência aos dados atuais em aberturas seguintes. A procedência de itens antigos usa a chave `tmu_generated` no componente `minecraft:custom_data`. As saídas guardadas no saldo passam pelo conversor de itens do Minecraft.
+
 ## Desenvolvimento
 
-Use o checkout existente e execute com Java 17.
+Use o checkout existente e execute com Java 25.
 
 ```sh
 ./gradlew build
@@ -68,4 +72,4 @@ Use o checkout existente e execute com Java 17.
 ./gradlew runClient
 ```
 
-O JAR reobfuscado fica em `build/libs/tmu-1.8.0.jar`. O workflow do GitHub Actions compila, roda os GameTests e publica o JAR como artefato do commit.
+O JAR fica em `build/libs/tmu-26.4.1-1.0.0.jar`. O workflow do GitHub Actions compila, roda os GameTests e publica o JAR como artefato do commit.
