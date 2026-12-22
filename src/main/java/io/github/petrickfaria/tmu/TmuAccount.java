@@ -6,10 +6,19 @@ import java.util.function.BooleanSupplier;
 import java.util.function.LongConsumer;
 import net.minecraft.core.NonNullList;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.StringTag;
-import net.minecraft.nbt.Tag;
-import net.minecraft.resources.ResourceLocation;
+import com.mojang.serialization.Dynamic;
+import net.minecraft.SharedConstants;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.util.ProblemReporter;
+import net.minecraft.util.datafix.DataFixers;
+import net.minecraft.util.datafix.fixes.References;
+import net.minecraft.world.level.storage.TagValueInput;
+import net.minecraft.world.level.storage.TagValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.item.ItemStack;
@@ -24,11 +33,11 @@ final class TmuAccount {
     private long balance;
     private long reserved;
     private long revision;
-    private ResourceLocation selected;
+    private Identifier selected;
     private int catalogOrder;
     private boolean paidDiscovery;
-    private final LinkedHashSet<ResourceLocation> discoveries = new LinkedHashSet<>();
-    private final LinkedHashSet<ResourceLocation> favorites = new LinkedHashSet<>();
+    private final LinkedHashSet<Identifier> discoveries = new LinkedHashSet<>();
+    private final LinkedHashSet<Identifier> favorites = new LinkedHashSet<>();
     private final SimpleContainer output = new SimpleContainer(OUTPUTS) {
         @Override public void setChanged() { dirty.run(); }
     };
@@ -62,25 +71,25 @@ final class TmuAccount {
         return true;
     }
 
-    List<ResourceLocation> discoveries() { return List.copyOf(discoveries); }
-    boolean isUnlocked(ResourceLocation item) { return discoveries.contains(item); }
-    boolean isFavorite(ResourceLocation item) { return favorites.contains(item); }
+    List<Identifier> discoveries() { return List.copyOf(discoveries); }
+    boolean isUnlocked(Identifier item) { return discoveries.contains(item); }
+    boolean isFavorite(Identifier item) { return favorites.contains(item); }
 
-    boolean toggleFavorite(ResourceLocation item) {
+    boolean toggleFavorite(Identifier item) {
         if (!available(item)) return false;
         if (!favorites.remove(item)) favorites.add(item);
         changed();
         return true;
     }
 
-    ResourceLocation selection() {
+    Identifier selection() {
         if (selected != null && !available(selected)) {
             selected = null;
             changed();
         }
         return selected;
     }
-    boolean select(ResourceLocation item) {
+    boolean select(Identifier item) {
         if (!available(item)) return false;
         if (!item.equals(selected)) {
             selected = item;
@@ -88,7 +97,7 @@ final class TmuAccount {
         }
         return true;
     }
-    private boolean available(ResourceLocation item) {
+    private boolean available(Identifier item) {
         return item != null && discoveries.contains(item) && Prices.price(item) > 0;
     }
     SimpleContainer output() { return output; }
@@ -146,7 +155,7 @@ final class TmuAccount {
 
     private long availableBalance() { return balance - reserved; }
 
-    boolean unlock(ResourceLocation id, long expectedCost) {
+    boolean unlock(Identifier id, long expectedCost) {
         if (!paidDiscovery || isUnlocked(id)) return false;
         long cost = Prices.unlockPrice(id);
         long before = wholeBalance();
@@ -156,7 +165,7 @@ final class TmuAccount {
         return true;
     }
 
-    int produce(ResourceLocation id, int button) {
+    int produce(Identifier id, int button) {
         if (!isUnlocked(id) || button < 0 || button >= TmuMenu.QUANTITIES.length) return 0;
         long cost = Prices.price(id);
         if (cost <= 0) return 0;
@@ -166,21 +175,21 @@ final class TmuAccount {
         return fulfilled;
     }
 
-    static ItemStack generatedStack(ResourceLocation id) {
+    static ItemStack generatedStack(Identifier id) {
         var item = ForgeRegistries.ITEMS.getValue(id);
         if (item == null || Prices.restrictedItem(item)) return ItemStack.EMPTY;
         ItemStack stack = new ItemStack(item);
-        if (!stack.isEmpty()) stack.getOrCreateTag().putBoolean(Prices.GENERATED, true);
+        if (!stack.isEmpty()) Prices.markGenerated(stack);
         return stack;
     }
 
     static int room(ItemStack exemplar, ItemStack current, int slotLimit) {
-        if (!current.isEmpty() && !ItemStack.isSameItemSameTags(current, exemplar)) return 0;
+        if (!current.isEmpty() && !ItemStack.isSameItemSameComponents(current, exemplar)) return 0;
         return Math.max(0, Math.min(exemplar.getMaxStackSize(), slotLimit) - current.getCount());
     }
 
     // Called only on the server thread. Deliver to the existing output before updating the account.
-    private int purchase(ResourceLocation id, long cost, int quantity) {
+    private int purchase(Identifier id, long cost, int quantity) {
         long available = availableBalance();
         if (available < cost) return 0;
         ItemStack exemplar = generatedStack(id);
@@ -215,40 +224,59 @@ final class TmuAccount {
         if (amount != before) balanceChanged.accept(amount);
     }
 
+    static RegistryAccess builtInAccess() {
+        return RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
+    }
+
     CompoundTag save(CompoundTag tag) {
+        var output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, builtInAccess());
+        save(output);
+        return tag.merge(output.buildResult());
+    }
+
+    void save(ValueOutput tag) {
         tag.putLong("Balance", balance);
         if (catalogOrder != 0) tag.putInt("CatalogOrder", catalogOrder);
         if (paidDiscovery) tag.putBoolean("PaidDiscovery", true);
-        ListTag found = new ListTag();
-        discoveries.forEach(id -> found.add(StringTag.valueOf(id.toString())));
-        tag.put("Discoveries", found);
-        ListTag marked = new ListTag();
-        favorites.forEach(id -> marked.add(StringTag.valueOf(id.toString())));
-        tag.put("Favorites", marked);
-        if (selected != null) tag.putString("Selection", selected.toString());
+        tag.store("Discoveries", Identifier.CODEC.listOf(), List.copyOf(discoveries));
+        tag.store("Favorites", Identifier.CODEC.listOf(), List.copyOf(favorites));
+        if (selected != null) tag.store("Selection", Identifier.CODEC, selected);
         NonNullList<ItemStack> stacks = NonNullList.withSize(OUTPUTS, ItemStack.EMPTY);
         for (int i = 0; i < OUTPUTS; i++) stacks.set(i, output.getItem(i));
-        return ContainerHelper.saveAllItems(tag, stacks, false);
+        ContainerHelper.saveAllItems(tag, stacks, false);
     }
 
     void load(CompoundTag tag) {
-        balance = Math.max(0, tag.getLong("Balance"));
-        int order = tag.getInt("CatalogOrder");
+        load(TagValueInput.create(ProblemReporter.DISCARDING, builtInAccess(), tag));
+    }
+
+    void load(ValueInput tag) {
+        balance = Math.max(0, tag.getLongOr("Balance", 0));
+        int order = tag.getIntOr("CatalogOrder", 0);
         catalogOrder = order >= 0 && order < 6 ? order : 0;
-        paidDiscovery = tag.getBoolean("PaidDiscovery");
+        paidDiscovery = tag.getBooleanOr("PaidDiscovery", false);
         discoveries.clear();
-        for (Tag value : tag.getList("Discoveries", Tag.TAG_STRING)) {
-            ResourceLocation id = ResourceLocation.tryParse(value.getAsString());
-            if (id != null) discoveries.add(id);
-        }
         favorites.clear();
-        for (Tag value : tag.getList("Favorites", Tag.TAG_STRING)) {
-            ResourceLocation id = ResourceLocation.tryParse(value.getAsString());
-            if (id != null && discoveries.contains(id)) favorites.add(id);
-        }
+        tag.listOrEmpty("Discoveries", Identifier.CODEC).forEach(discoveries::add);
+        tag.listOrEmpty("Favorites", Identifier.CODEC).forEach(id -> {
+            if (discoveries.contains(id)) favorites.add(id);
+        });
+        selected = tag.read("Selection", Identifier.CODEC).orElse(null);
         NonNullList<ItemStack> stacks = NonNullList.withSize(OUTPUTS, ItemStack.EMPTY);
-        selected = tag.contains("Selection", Tag.TAG_STRING) ? ResourceLocation.tryParse(tag.getString("Selection")) : null;
-        ContainerHelper.loadAllItems(tag, stacks);
+        for (var item : tag.listOrEmpty("Items", CompoundTag.CODEC)) {
+            int slot = item.getIntOr("Slot", -1);
+            if (slot < 0 || slot >= OUTPUTS) continue;
+            var inputs = tag.lookup().createSerializationContext(NbtOps.INSTANCE);
+            net.minecraft.nbt.Tag payload = item;
+            if (item.contains("Count")) {
+                payload = DataFixers.getDataFixer().update(References.ITEM_STACK, new Dynamic<>(NbtOps.INSTANCE, item),
+                        3120, SharedConstants.getCurrentVersion().dataVersion().version()).getValue();
+            }
+            var parsed = ItemStack.CODEC.parse(inputs, payload);
+            var stack = parsed.result().orElseThrow(() -> new IllegalStateException(
+                    "Unable to recover TMU output slot " + slot + ": " + parsed.error().orElseThrow().message()));
+            stacks.set(slot, stack);
+        }
         for (int i = 0; i < OUTPUTS; i++) output.setItem(i, stacks.get(i));
         revision++;
     }

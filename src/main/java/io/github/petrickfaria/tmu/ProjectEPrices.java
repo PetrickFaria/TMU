@@ -11,7 +11,7 @@ final class ProjectEPrices {
     private ProjectEPrices() {}
 
     static Map<Item, Long> read() {
-        if (!ModList.get().isLoaded("projecte")) return Map.of();
+        if (!ModList.isLoaded("projecte")) return Map.of();
         try {
             // ProjectE is optional. Its public API names are stable in both mapped and production Forge.
             var api = Class.forName("moze_intel.projecte.api.ProjectEAPI");

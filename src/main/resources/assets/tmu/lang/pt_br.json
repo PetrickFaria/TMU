@@ -30,6 +30,7 @@
   "tooltip.tmu.total": "TMU Total: %s",
   "tooltip.tmu.return_total": "Retorno total: %s TMU",
   "commands.tmu.denied": "Acesso negado. Você precisa ser operador de nível 2 ou superior.",
+  "commands.tmu.invalid_price": "Informe um valor TMU inteiro e positivo dentro do limite suportado.",
   "commands.tmu.empty_hand": "Segure um item válido na mão principal.",
   "commands.tmu.set": "Valor TMU de %s definido para %s TMU.",
   "commands.tmu.get": "%s vale %s TMU por unidade.",

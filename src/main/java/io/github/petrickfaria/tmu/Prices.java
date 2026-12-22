@@ -12,11 +12,15 @@ import java.math.RoundingMode;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
-import net.minecraft.core.Registry;
-import net.minecraft.nbt.Tag;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.item.crafting.display.SlotDisplay;
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.packs.resources.ResourceManager;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.DebugStickItem;
 import net.minecraft.world.item.GameMasterBlockItem;
@@ -35,9 +39,9 @@ public final class Prices {
     public static final int UNITS_PER_TMU = 16;
     static final long MAX_ADMIN_TMU = Long.MAX_VALUE / UNITS_PER_TMU;
     public static final String GENERATED = "tmu_generated";
-    private static Map<ResourceLocation, Long> defaultPrices = Map.of();
-    private static Map<ResourceLocation, Long> prices = Map.of();
-    private static Map<ResourceLocation, Long> unlockPrices = Map.of();
+    private static Map<Identifier, Long> defaultPrices = Map.of();
+    private static Map<Identifier, Long> prices = Map.of();
+    private static Map<Identifier, Long> unlockPrices = Map.of();
     private static int revision;
 
     private Prices() {}
@@ -49,13 +53,13 @@ public final class Prices {
         revision++;
     }
     static int revision() { return revision; }
-    static long price(ResourceLocation id) { return prices.getOrDefault(id, 0L); }
+    static long price(Identifier id) { return prices.getOrDefault(id, 0L); }
     public static boolean generated(ItemStack stack) {
-        return stack.hasTag() && stack.getTag().getBoolean(GENERATED);
+        return stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag().getBooleanOr(GENERATED, false);
     }
-    static Map<ResourceLocation, Long> table() { return prices; }
-    static Map<ResourceLocation, Long> unlockPrices() { return unlockPrices; }
-    static long unlockPrice(ResourceLocation id) { return id == null ? 0 : unlockPrices.getOrDefault(id, 0L); }
+    static Map<Identifier, Long> table() { return prices; }
+    static Map<Identifier, Long> unlockPrices() { return unlockPrices; }
+    static long unlockPrice(Identifier id) { return id == null ? 0 : unlockPrices.getOrDefault(id, 0L); }
 
     static boolean commercialItem(Item item) {
         return item != null && !restrictedItem(item) && supportedStack(new ItemStack(item));
@@ -84,17 +88,26 @@ public final class Prices {
         return generated(stack) ? value - value / 4 : value;
     }
 
+    static void markGenerated(ItemStack stack) {
+        CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> tag.putBoolean(GENERATED, true));
+    }
+
     static boolean supportedStack(ItemStack stack) {
-        if (stack.isEmpty() || stack.is(Items.FILLED_MAP) || stack.getItem().getCraftingRemainingItem() == Items.BUCKET) return false;
-        var tag = stack.getTag();
-        if (tag != null) {
-            int known = generated(stack) && tag.contains(GENERATED, Tag.TAG_BYTE) && tag.getByte(GENERATED) == 1 ? 1 : 0;
-            if (stack.isDamageableItem() && tag.contains("Damage", Tag.TAG_INT)
-                    && tag.getInt("Damage") >= 0 && tag.getInt("Damage") < stack.getMaxDamage()) known++;
-            if (tag.size() != known) return false;
-        }
-        // Serialized Forge capabilities may contain inventory, energy or fluid data outside vanilla tag.
-        return stack.serializeNBT().getCompound("ForgeCaps").isEmpty();
+        if (stack.isEmpty() || stack.is(Items.FILLED_MAP) || returnsBucket(stack)) return false;
+        var custom = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+        if (custom.getByteOr(GENERATED, (byte) 0) == 1) custom.remove(GENERATED);
+        if (!custom.isEmpty() || stack.isBroken()) return false;
+        if (!stack.getComponentsPatch().forget(type -> type == DataComponents.CUSTOM_DATA
+                || (type == DataComponents.DAMAGE && stack.isDamageableItem())).isEmpty()) return false;
+        // Persistent item data can also be owned by a Forge capability provider.
+        return !stack.getCapability(ForgeCapabilities.ITEM_HANDLER).isPresent()
+                && !stack.getCapability(ForgeCapabilities.FLUID_HANDLER_ITEM).isPresent()
+                && !stack.getCapability(ForgeCapabilities.ENERGY).isPresent();
+    }
+
+    static boolean returnsBucket(ItemStack stack) {
+        var remainder = stack.getItem().getCraftingRemainder();
+        return remainder != null && remainder.is(Items.BUCKET);
     }
 
     static Map<Item, BigDecimal> seedReferences() {
@@ -116,10 +129,10 @@ public final class Prices {
                 String key = entry.getKey();
                 BigDecimal raw = entry.getValue().getAsBigDecimal();
                 if (key.startsWith("#")) {
-                    TagKey<Item> tag = TagKey.create(Registry.ITEM_REGISTRY, new ResourceLocation(key.substring(1)));
+                    TagKey<Item> tag = TagKey.create(Registries.ITEM, Identifier.parse(key.substring(1)));
                     ForgeRegistries.ITEMS.tags().getTag(tag).forEach(item -> references.putIfAbsent(item, raw));
                 } else {
-                    Item item = ForgeRegistries.ITEMS.getValue(new ResourceLocation(key));
+                    Item item = ForgeRegistries.ITEMS.getValue(Identifier.parse(key));
                     if (item != null && item != Items.AIR) {
                         if (explicit) references.put(item, raw);
                         else references.putIfAbsent(item, raw);
@@ -155,22 +168,23 @@ public final class Prices {
         references.put(Tmu.FRAGMENTITE.get(), BigDecimal.valueOf(50));
 
         var derived = new HashMap<>(references);
-        var recipes = manager.getRecipes().stream().filter(Prices::supportedRecipe)
-                .sorted(java.util.Comparator.comparing(Recipe::getId)).toList();
+        var recipes = manager.getRecipes().stream()
+                .sorted(java.util.Comparator.comparing(holder -> holder.id().identifier()))
+                .map(RecipeHolder::value).filter(Prices::supportedRecipe).toList();
         // Price only chains traceable to fixed references. Each pass reads the previous snapshot.
         for (int depth = 0; depth < 8; depth++) {
             var next = new HashMap<>(derived);
             for (var recipe : recipes) {
-                ItemStack output = recipe.getResultItem();
+                ItemStack output = recipeOutput(recipe);
                 if (!supportedStack(output) || output.isDamaged() || generated(output) || references.containsKey(output.getItem())) continue;
-                BigDecimal cost = recipeCost(recipe, derived);
+                BigDecimal cost = recipeCost(recipe, output.getCount(), derived);
                 if (cost.signum() > 0) next.merge(output.getItem(), cost, BigDecimal::min);
             }
             if (next.equals(derived)) break;
             derived = next;
         }
 
-        var resolved = new HashMap<ResourceLocation, Long>();
+        var resolved = new HashMap<Identifier, Long>();
         derived.forEach((item, raw) -> {
             long units = quantize(raw);
             if (units <= 0) return;
@@ -186,7 +200,7 @@ public final class Prices {
     static void applyAdministrativePrices(TmuPriceData data) {
         var resolved = new HashMap<>(defaultPrices);
         data.applyTo(resolved);
-        var forUnlock = new HashMap<ResourceLocation, Long>();
+        var forUnlock = new HashMap<Identifier, Long>();
         resolved.forEach((id, units) -> {
             if (commercialItem(ForgeRegistries.ITEMS.getValue(id))) forUnlock.put(id, units);
         });
@@ -197,7 +211,7 @@ public final class Prices {
 
     static void applyOverrides(JsonObject overrides, Map<Item, BigDecimal> references) {
         overrides.entrySet().forEach(entry -> {
-            ResourceLocation id = ResourceLocation.tryParse(entry.getKey());
+            Identifier id = Identifier.tryParse(entry.getKey());
             Item item = id == null ? null : ForgeRegistries.ITEMS.getValue(id);
             if (item == null || item == Items.AIR || item == Tmu.FRAGMENTITE.get()) return;
             try {
@@ -219,22 +233,31 @@ public final class Prices {
                 || recipe instanceof AbstractCookingRecipe || recipe instanceof StonecutterRecipe;
     }
 
-    private static BigDecimal recipeCost(Recipe<?> recipe, Map<Item, BigDecimal> known) {
+    private static ItemStack recipeOutput(Recipe<?> recipe) {
+        var displays = recipe.display();
+        if (displays.size() != 1) return ItemStack.EMPTY;
+        return switch (displays.getFirst().result()) {
+            case SlotDisplay.ItemStackSlotDisplay stack -> stack.stack().create();
+            case SlotDisplay.ItemSlotDisplay item -> new ItemStack(item.item());
+            default -> ItemStack.EMPTY;
+        };
+    }
+
+    private static BigDecimal recipeCost(Recipe<?> recipe, int outputCount, Map<Item, BigDecimal> known) {
         BigDecimal total = BigDecimal.ZERO;
-        for (var ingredient : recipe.getIngredients()) {
-            if (ingredient.isEmpty()) continue;
+        for (var ingredient : recipe.placementInfo().ingredients()) {
             BigDecimal cheapest = null;
-            var possibilities = ingredient.getItems();
-            if (possibilities.length == 0) return BigDecimal.ZERO;
-            for (var option : possibilities) {
+            for (var holder : ingredient.items().toList()) {
+                var option = new ItemStack(holder);
                 BigDecimal raw = known.get(option.getItem());
                 if (raw == null || raw.signum() <= 0 || !supportedStack(option) || option.isDamaged()
-                        || generated(option) || option.hasCraftingRemainingItem()) return BigDecimal.ZERO;
+                        || generated(option) || option.getItem().getCraftingRemainder() != null) return BigDecimal.ZERO;
                 cheapest = cheapest == null ? raw : cheapest.min(raw);
             }
+            if (cheapest == null) return BigDecimal.ZERO;
             total = total.add(cheapest);
         }
-        return total.divide(BigDecimal.valueOf(recipe.getResultItem().getCount()), MathContext.DECIMAL128);
+        return total.divide(BigDecimal.valueOf(outputCount), MathContext.DECIMAL128);
     }
 
     // Sixteenths preserve the exact 3/4 return on prices quantized to quarters.

@@ -1,14 +1,15 @@
 package io.github.petrickfaria.tmu;
 
-import com.mojang.brigadier.arguments.LongArgumentType;
+import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
 import java.math.BigDecimal;
 import java.util.Locale;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.StringArgument;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
 import net.minecraftforge.event.RegisterCommandsEvent;
@@ -17,26 +18,39 @@ import net.minecraftforge.registries.ForgeRegistries;
 final class TmuPriceCommands {
     private static final SimpleCommandExceptionType DENIED = error("denied");
     private static final SimpleCommandExceptionType EMPTY_HAND = error("empty_hand");
+    private static final SimpleCommandExceptionType INVALID_PRICE = error("invalid_price");
 
     private TmuPriceCommands() {}
 
-    static void register(RegisterCommandsEvent event) {
-        event.getDispatcher().register(Commands.literal("tmu")
+    static void registerEvent(RegisterCommandsEvent event) {
+        register(event.getDispatcher());
+    }
+
+    static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
+        dispatcher.register(Commands.literal("tmu")
                 .then(Commands.literal("get").executes(context -> get(context.getSource())))
                 .then(Commands.literal("reset").executes(context -> reset(context.getSource())))
                 .then(Commands.literal("set")
-                        .then(Commands.argument("valor", LongArgumentType.longArg(1, Prices.MAX_ADMIN_TMU))
-                                .executes(context -> set(context.getSource(), LongArgumentType.getLong(context, "valor"))))));
+                        .then(Commands.argument("valor", StringArgument.word())
+                                .executes(context -> set(context.getSource(), StringArgument.getString(context, "valor"))))));
     }
 
-    private static int set(CommandSourceStack source, long raw) throws CommandSyntaxException {
+    private static int set(CommandSourceStack source, String amount) throws CommandSyntaxException {
         requireOperator(source);
         var player = source.getPlayerOrException();
         var item = heldItem(player);
+        long raw;
+        try {
+            if (!amount.matches("[0-9]+")) throw INVALID_PRICE.create();
+            raw = Long.parseLong(amount);
+        } catch (NumberFormatException exception) {
+            throw INVALID_PRICE.create();
+        }
+        if (raw <= 0 || raw > Prices.MAX_ADMIN_TMU) throw INVALID_PRICE.create();
         var data = TmuPriceData.get(source.getServer());
         long units = Prices.quantize(BigDecimal.valueOf(raw));
         if (data.set(id(item), units)) refresh(source, data);
-        source.sendSuccess(message("set", item.getDescription(), amount(player, units)), true);
+        source.sendSuccess(() -> message("set", Component.translatable(item.getDescriptionId()), amount(player, units)), true);
         return 1;
     }
 
@@ -44,8 +58,8 @@ final class TmuPriceCommands {
         var player = source.getPlayerOrException();
         var item = heldItem(player);
         long units = Prices.price(id(item));
-        source.sendSuccess(units == 0 ? message("unpriced", item.getDescription())
-                : message("get", item.getDescription(), amount(player, units)), false);
+        source.sendSuccess(() -> units == 0 ? message("unpriced", Component.translatable(item.getDescriptionId()))
+                : message("get", Component.translatable(item.getDescriptionId()), amount(player, units)), false);
         return 1;
     }
 
@@ -56,13 +70,13 @@ final class TmuPriceCommands {
         var id = id(item);
         var data = TmuPriceData.get(source.getServer());
         if (!data.remove(id)) {
-            source.sendSuccess(message("no_override", item.getDescription()), false);
+            source.sendSuccess(() -> message("no_override", Component.translatable(item.getDescriptionId())), false);
             return 0;
         }
         refresh(source, data);
         long units = Prices.price(id);
-        source.sendSuccess(units == 0 ? message("reset_unpriced", item.getDescription())
-                : message("reset", item.getDescription(), amount(player, units)), true);
+        source.sendSuccess(() -> units == 0 ? message("reset_unpriced", Component.translatable(item.getDescriptionId()))
+                : message("reset", Component.translatable(item.getDescriptionId()), amount(player, units)), true);
         return 1;
     }
 
@@ -72,7 +86,7 @@ final class TmuPriceCommands {
     }
 
     private static void requireOperator(CommandSourceStack source) throws CommandSyntaxException {
-        if (!source.hasPermission(2)) throw DENIED.create();
+        if (!source.permissions().hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_GAMEMASTER)) throw DENIED.create();
     }
 
     private static Item heldItem(ServerPlayer player) throws CommandSyntaxException {
@@ -81,7 +95,7 @@ final class TmuPriceCommands {
         return stack.getItem();
     }
 
-    private static ResourceLocation id(Item item) {
+    private static Identifier id(Item item) {
         return ForgeRegistries.ITEMS.getKey(item);
     }
 
