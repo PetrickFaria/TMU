@@ -1,16 +1,16 @@
 package io.github.petrickfaria.tmu.client;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import io.github.petrickfaria.tmu.BalanceCycle;
 import io.github.petrickfaria.tmu.Packets;
 import io.github.petrickfaria.tmu.Tmu;
 import io.github.petrickfaria.tmu.TmuMenu;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.Util;
+import net.minecraft.util.Util;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Inventory;
 
 public final class TmuScreen extends TmuContainerScreen {
@@ -18,7 +18,7 @@ public final class TmuScreen extends TmuContainerScreen {
     private static final int BAR_WIDTH = 226;
     private static final int BAR_TOP = 40;
     private static final float BALANCE_SCALE = .82f;
-    private static final ResourceLocation FLOW_ARROW = Tmu.id("textures/gui/flow_arrow.png");
+    private static final Identifier FLOW_ARROW = Tmu.id("textures/gui/flow_arrow.png");
     private static final int ARROW_SIZE = 15;
     // Bounds of the machine panels in tmu_main.png.
     private static final int INPUT_PANEL_RIGHT = 84;
@@ -36,8 +36,8 @@ public final class TmuScreen extends TmuContainerScreen {
         super.init();
         addRenderableWidget(new PanelButton(87, 55, 120, 36,
                 Component.translatable("screen.tmu.choose"), this::openCatalog, () -> false, true) {
-            @Override public void renderButton(PoseStack pose, int mouseX, int mouseY, float tick) {
-                if (isHoveredOrFocused()) fill(pose, x + 6, y + 4, x + getWidth() - 6, y + height - 4, 0x315c1a8f);
+            @Override public void extractContents(GuiGraphicsExtractor graphics) {
+                if (isHighlighted()) graphics.fill(getX() + 6, getY() + 4, getX() + getWidth() - 6, getY() + getHeight() - 4, 0x315c1a8f);
             }
         });
         quantities.clear();
@@ -66,28 +66,28 @@ public final class TmuScreen extends TmuContainerScreen {
         quantities.forEach(button -> button.active = entry != null && menu.balance() >= entry.cost());
     }
 
-    @Override protected void renderLabels(PoseStack pose, int mouseX, int mouseY) {
-        super.renderLabels(pose, mouseX, mouseY);
-        balanceBar(pose);
-        flowArrows(pose);
-        fit(pose, playerInventoryTitle, 26, 151, 100, .8f, CREAM, false);
-        fit(pose, Component.translatable("screen.tmu.input"), 59, 94, 59, .75f, CREAM, true);
-        fit(pose, Component.translatable("screen.tmu.output"), 210, 94, 105, .75f, CREAM, true);
+    @Override protected void extractLabels(GuiGraphicsExtractor graphics) {
+        super.extractLabels(graphics);
+        balanceBar(graphics);
+        flowArrows(graphics);
+        fit(graphics, playerInventoryTitle, 26, 151, 100, .8f, CREAM, false);
+        fit(graphics, Component.translatable("screen.tmu.input"), 59, 94, 59, .75f, CREAM, true);
+        fit(graphics, Component.translatable("screen.tmu.output"), 210, 94, 105, .75f, CREAM, true);
 
         var entry = selection();
         if (entry == null) {
-            fit(pose, Component.literal("?"), 106, 64, 23, 1.4f, LILAC, true);
-            fit(pose, Component.translatable("screen.tmu.no_selection"), 123, 61, 77, .86f, CREAM, false);
+            fit(graphics, Component.literal("?"), 106, 64, 23, 1.4f, LILAC, true);
+            fit(graphics, Component.translatable("screen.tmu.no_selection"), 123, 61, 77, .86f, CREAM, false);
         } else {
             var item = stack(entry);
-            icon(item, 95, 62, 23);
-            fit(pose, item.getHoverName(), 123, 58, 77, 1, CREAM, false);
-            fit(pose, Component.translatable("screen.tmu.cost_label", price(entry.cost())), 123, 69, 77, .83f, GOLD, false);
+            icon(graphics, item, 95, 62, 23);
+            fit(graphics, item.getHoverName(), 123, 58, 77, 1, CREAM, false);
+            fit(graphics, Component.translatable("screen.tmu.cost_label", price(entry.cost())), 123, 69, 77, .83f, GOLD, false);
         }
-        fit(pose, Component.translatable("screen.tmu.choose"), 123, 80, 77, .73f, LILAC, false);
+        fit(graphics, Component.translatable("screen.tmu.choose"), 123, 80, 77, .73f, LILAC, false);
     }
 
-    private void balanceBar(PoseStack pose) {
+    private void balanceBar(GuiGraphicsExtractor graphics) {
         long balance = menu.balance();
         long now = Util.getMillis();
         float target = BalanceCycle.fill(balance);
@@ -104,14 +104,14 @@ public final class TmuScreen extends TmuContainerScreen {
         for (int start = 0; start < width; start += 7) {
             int end = Math.min(start + 6, width);
             int x = BAR_X + start;
-            fill(pose, x, BAR_TOP, BAR_X + end, BAR_TOP + 7, 0xffec9a11);
-            fill(pose, x, BAR_TOP + 1, BAR_X + end, BAR_TOP + 4, 0xffffe540);
-            fill(pose, x, BAR_TOP + 1, BAR_X + end, BAR_TOP + 2, 0xfffff79a);
+            graphics.fill( x, BAR_TOP, BAR_X + end, BAR_TOP + 7, 0xffec9a11);
+            graphics.fill( x, BAR_TOP + 1, BAR_X + end, BAR_TOP + 4, 0xffffe540);
+            graphics.fill( x, BAR_TOP + 1, BAR_X + end, BAR_TOP + 2, 0xfffff79a);
         }
-        plaque(pose);
+        plaque(graphics);
     }
 
-    private void plaque(PoseStack pose) {
+    private void plaque(GuiGraphicsExtractor graphics) {
         Component amount = price(menu.balance());
         int width = Math.max(74, Math.min(142, (int) Math.ceil(font.width(amount) * BALANCE_SCALE) + 10));
         int center = BAR_X + BAR_WIDTH / 2;
@@ -119,20 +119,17 @@ public final class TmuScreen extends TmuContainerScreen {
         int right = left + width;
         int top = BAR_TOP - 7;
         int bottom = BAR_TOP + 4;
-        fill(pose, left, top, right, bottom, 0xffeeba55);
-        fill(pose, left + 1, top + 1, right - 1, bottom - 1, 0xff211629);
-        fit(pose, amount, center, top + 2, width - 10, BALANCE_SCALE, GOLD, true);
+        graphics.fill( left, top, right, bottom, 0xffeeba55);
+        graphics.fill( left + 1, top + 1, right - 1, bottom - 1, 0xff211629);
+        fit(graphics, amount, center, top + 2, width - 10, BALANCE_SCALE, GOLD, true);
     }
 
-    private void flowArrows(PoseStack pose) {
+    private void flowArrows(GuiGraphicsExtractor graphics) {
         int middle = (INPUT_PANEL_RIGHT + OUTPUT_PANEL_LEFT) / 2;
         int leftCenter = (INPUT_PANEL_RIGHT + middle) / 2;
         int rightCenter = (middle + OUTPUT_PANEL_LEFT) / 2;
         int y = TmuMenu.MACHINE_Y + 8 - ARROW_SIZE / 2;
-        RenderSystem.setShaderTexture(0, FLOW_ARROW);
-        RenderSystem.enableBlend();
-        blit(pose, leftCenter - ARROW_SIZE / 2, y, 0, 0, ARROW_SIZE, ARROW_SIZE, ARROW_SIZE, ARROW_SIZE);
-        blit(pose, rightCenter - ARROW_SIZE / 2, y, 0, 0, ARROW_SIZE, ARROW_SIZE, ARROW_SIZE, ARROW_SIZE);
-        RenderSystem.disableBlend();
+        graphics.blit(GuiPipeline.TEXTURED, FLOW_ARROW, leftCenter - ARROW_SIZE / 2, y, 0, 0, ARROW_SIZE, ARROW_SIZE, ARROW_SIZE, ARROW_SIZE);
+        graphics.blit(GuiPipeline.TEXTURED, FLOW_ARROW, rightCenter - ARROW_SIZE / 2, y, 0, 0, ARROW_SIZE, ARROW_SIZE, ARROW_SIZE, ARROW_SIZE);
     }
 }

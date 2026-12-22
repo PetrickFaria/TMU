@@ -5,13 +5,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
@@ -48,7 +48,7 @@ public final class TmuMenu extends AbstractContainerMenu {
         this.machine = machine;
         account = machine == null ? null : machine.openAccount(owner);
         this.pos = pos;
-        addSlot(new Slot(input, 0, INPUT_X, MACHINE_Y) {
+        addSlot(new Slot(input, 0, INPUT_X, MACHINE_Y, Slot.Section.INPUT) {
             @Override public boolean isActive() { return !catalogOpen; }
             @Override public boolean mayPlace(ItemStack stack) {
                 return !catalogOpen && (account == null || account.canDeposit(stack));
@@ -56,7 +56,7 @@ public final class TmuMenu extends AbstractContainerMenu {
         });
         var output = account == null ? new SimpleContainer(TmuAccount.OUTPUTS) : account.output();
         for (int slot = 0; slot < TmuAccount.OUTPUTS; slot++) {
-            addSlot(new Slot(output, slot, OUTPUT_X + slot * OUTPUT_SPACING, MACHINE_Y) {
+            addSlot(new Slot(output, slot, OUTPUT_X + slot * OUTPUT_SPACING, MACHINE_Y, Slot.Section.RESULT) {
                 @Override public boolean isActive() { return !catalogOpen; }
                 @Override public boolean mayPickup(Player player) { return !catalogOpen; }
                 @Override public boolean mayPlace(ItemStack stack) { return false; }
@@ -64,24 +64,24 @@ public final class TmuMenu extends AbstractContainerMenu {
         }
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
-                addSlot(new Slot(inventory, 9 + row * 9 + col, INVENTORY_X + col * 18, INVENTORY_Y + row * 18));
+                addSlot(new Slot(inventory, 9 + row * 9 + col, INVENTORY_X + col * 18, INVENTORY_Y + row * 18, Slot.Section.INVENTORY));
             }
         }
         for (int col = 0; col < 9; col++) {
-            addSlot(new Slot(inventory, col, INVENTORY_X + col * 18, HOTBAR_Y));
+            addSlot(new Slot(inventory, col, INVENTORY_X + col * 18, HOTBAR_Y, Slot.Section.HOTBAR));
         }
     }
 
     @Override public boolean stillValid(Player player) {
         return player == owner && (machine == null
-                ? player.level.getBlockState(pos).is(Tmu.TRANSMUTER.get())
+                ? player.level().getBlockState(pos).is(Tmu.TRANSMUTER.get())
                 : machine.active() && player.distanceToSqr(pos.getX() + .5, pos.getY() + .5, pos.getZ() + .5) <= 64);
     }
 
-    @Override public void clicked(int slot, int button, ClickType type, Player player) {
+    @Override public void clicked(int slot, int button, ContainerInput type, Player player) {
         if (machine != null && !stillValid(player)) return;
         if (catalogOpen && slot >= 0 && slot < PLAYER_START) return;
-        if (slot == 0 && (type == ClickType.THROW || type == ClickType.CLONE)) return;
+        if (slot == 0 && (type == ContainerInput.THROW || type == ContainerInput.CLONE)) return;
         super.clicked(slot, button, type, player);
         if (machine != null && !catalogOpen && account.deposit(input.getItem(0))) input.setItem(0, ItemStack.EMPTY);
     }
@@ -160,7 +160,7 @@ public final class TmuMenu extends AbstractContainerMenu {
     @Override public void broadcastChanges() {
         super.broadcastChanges();
         if (machine == null || !(owner instanceof ServerPlayer player) || !stillValid(player)) return;
-        ResourceLocation selected = account.selection();
+        Identifier selected = account.selection();
         boolean fullCatalog = catalogOpen && account.paidDiscovery();
         if (account.revision() == sentRevision && Prices.revision() == sentPriceRevision
                 && fullCatalog == sentFullCatalog) return;
@@ -187,7 +187,7 @@ public final class TmuMenu extends AbstractContainerMenu {
         return List.copyOf(entries);
     }
 
-    public boolean canReceive(ResourceLocation id) {
+    public boolean canReceive(Identifier id) {
         var exemplar = TmuAccount.generatedStack(id);
         if (exemplar.isEmpty()) return false;
         for (int i = 1; i <= TmuAccount.OUTPUTS; i++) {
@@ -199,7 +199,7 @@ public final class TmuMenu extends AbstractContainerMenu {
 
     public boolean paidDiscovery() { return snapshot != null && snapshot.paidDiscovery(); }
     public long balance() { return snapshot == null ? 0 : snapshot.balance(); }
-    public ResourceLocation selection() { return snapshot == null ? null : snapshot.selected(); }
+    public Identifier selection() { return snapshot == null ? null : snapshot.selected(); }
     public List<Packets.Entry> catalog() { return snapshot == null ? List.of() : snapshot.catalog(); }
     public int catalogOrder() { return catalogOrder; }
     public void snapshot(Packets.Snapshot update) {
@@ -220,7 +220,7 @@ public final class TmuMenu extends AbstractContainerMenu {
                 action, entry.id(), quantity, entry.cost()));
     }
 
-    public boolean request(Packets.Action action, ResourceLocation item, int quantity) {
+    public boolean request(Packets.Action action, Identifier item, int quantity) {
         if (snapshot == null) return false;
         Packets.request(new Packets.Request(containerId, snapshot.session(), ++lastRequest, action, item, quantity));
         if (action == Packets.Action.OPEN_CATALOG) catalogOpen = true;

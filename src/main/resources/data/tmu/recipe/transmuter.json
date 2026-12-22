@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "GAG",
+    "ROR",
+    "OOO"
+  ],
+  "key": {
+    "G": "minecraft:gold_ingot",
+    "A": "minecraft:amethyst_shard",
+    "O": "minecraft:obsidian",
+    "R": "minecraft:redstone"
+  },
+  "result": {
+    "id": "tmu:transmuter"
+  }
+}

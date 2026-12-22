@@ -1,6 +1,9 @@
 package io.github.petrickfaria.tmu.client;
 
-import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import io.github.petrickfaria.tmu.Packets;
 import io.github.petrickfaria.tmu.Prices;
 import io.github.petrickfaria.tmu.TmuMenu;
@@ -9,9 +12,9 @@ import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Inventory;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 final class TmuCatalogScreen extends TmuContainerScreen {
     private static final int GRID_X = 19, GRID_Y = 63;
@@ -32,7 +35,7 @@ final class TmuCatalogScreen extends TmuContainerScreen {
     private boolean settingsOpen;
     private int modeFocus;
     private boolean wasPaidMode;
-    private ResourceLocation candidate;
+    private Identifier candidate;
     private String query = "";
     private int sort;
     private int page;
@@ -83,9 +86,9 @@ final class TmuCatalogScreen extends TmuContainerScreen {
         filters.add(down);
         var settings = addRenderableWidget(new PanelButton(264, 27, 16, 14,
                 Component.translatable("screen.tmu.catalog_settings"), this::openSettings, () -> settingsOpen, false) {
-            @Override public void renderButton(PoseStack pose, int mouseX, int mouseY, float tick) {
-                drawFace(pose);
-                gear(pose, x + 4, y + 3);
+            @Override public void extractContents(GuiGraphicsExtractor graphics) {
+                drawFace(graphics);
+                gear(graphics, getX() + 4, getY() + 3);
             }
         });
         settings.tooltip("screen.tmu.catalog_settings");
@@ -108,10 +111,10 @@ final class TmuCatalogScreen extends TmuContainerScreen {
                     return entry != null && entry.locked();
                 }
 
-                @Override public void renderButton(PoseStack pose, int mouseX, int mouseY, float tick) {
-                    drawFace(pose);
+                @Override public void extractContents(GuiGraphicsExtractor graphics) {
+                    drawFace(graphics);
                     if (isDimmed() && isCandidate(index)) {
-                        outline(pose, this.x, this.y, CARD_W, CARD_H, 0xffbc84d9);
+                        outline(graphics, getX(), getY(), CARD_W, CARD_H, 0xffbc84d9);
                     }
                 }
             }));
@@ -171,8 +174,7 @@ final class TmuCatalogScreen extends TmuContainerScreen {
         for (int i = 0; i < PAGE_SIZE; i++) {
             var entry = at(i);
             var card = cards.get(i);
-            card.visible = entry != null;
-            card.active = card.visible;
+            card.show(entry != null);
             if (entry != null) card.setMessage(stack(entry).getHoverName());
         }
     }
@@ -225,7 +227,7 @@ final class TmuCatalogScreen extends TmuContainerScreen {
     }
 
     private void openSettings() {
-        search.setFocus(false);
+        search.setFocused(false);
         modeFocus = menu.paidDiscovery() ? 1 : 0;
         settingsOpen = true;
     }
@@ -246,21 +248,22 @@ final class TmuCatalogScreen extends TmuContainerScreen {
     }
 
     @Override protected void containerTick() {
-        search.tick();
         if (known != menu.catalog()) updateResults();
         else updateConfirm();
     }
 
-    @Override public boolean mouseClicked(double x, double y, int button) {
+    @Override public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        double x = event.x(), y = event.y();
+        int button = event.button();
         if (settingsOpen) {
-            if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
-                for (var option : modeOptions) if (option.mouseClicked(x, y, button)) return true;
+            if (button == InputConstants.MOUSE_BUTTON_LEFT) {
+                for (var option : modeOptions) if (option.mouseClicked(event, doubleClick)) return true;
                 if (!isHovering(54, 48, 186, 91, x, y)) settingsOpen = false;
             }
             return true;
         }
-        if (!search.isMouseOver(x, y)) search.setFocus(false);
-        if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
+        if (!search.isMouseOver(x, y)) search.setFocused(false);
+        if (button == InputConstants.MOUSE_BUTTON_RIGHT) {
             for (int i = 0; i < PAGE_SIZE && at(i) != null; i++) {
                 if (!cards.get(i).isMouseOver(x, y)) continue;
                 var entry = at(i);
@@ -272,183 +275,183 @@ final class TmuCatalogScreen extends TmuContainerScreen {
                 return true;
             }
         }
-        return super.mouseClicked(x, y, button);
+        return super.mouseClicked(event, doubleClick);
     }
 
-    @Override public boolean mouseReleased(double x, double y, int button) {
+    @Override public boolean mouseReleased(MouseButtonEvent event) {
+        int button = event.button();
         if (settingsOpen) return true;
-        if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT && favoritePressed) {
+        if (button == InputConstants.MOUSE_BUTTON_RIGHT && favoritePressed) {
             favoritePressed = false;
             return true;
         }
-        return super.mouseReleased(x, y, button);
+        return super.mouseReleased(event);
     }
 
-    @Override public boolean mouseDragged(double x, double y, int button, double dx, double dy) {
-        return settingsOpen || super.mouseDragged(x, y, button, dx, dy);
+    @Override public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+        return settingsOpen || super.mouseDragged(event, dx, dy);
     }
 
-    @Override public boolean charTyped(char character, int modifiers) {
-        return settingsOpen || super.charTyped(character, modifiers);
+    @Override public boolean charTyped(CharacterEvent event) {
+        return settingsOpen || super.charTyped(event);
     }
 
-    @Override public boolean mouseScrolled(double x, double y, double amount) {
+    @Override public boolean mouseScrolled(double x, double y, double scrollX, double amount) {
         if (settingsOpen) return true;
         if (amount != 0 && isHovering(GRID_X, GRID_Y, STEP_X * COLUMNS, STEP_Y * 4, x, y)) {
             pageBy(amount > 0 ? -1 : 1);
             return true;
         }
-        return super.mouseScrolled(x, y, amount);
+        return super.mouseScrolled(x, y, scrollX, amount);
     }
 
-    @Override public boolean keyPressed(int key, int scan, int modifiers) {
+    @Override public boolean keyPressed(KeyEvent event) {
+        int key = event.key();
         if (settingsOpen) {
             switch (key) {
-                case GLFW.GLFW_KEY_ESCAPE -> settingsOpen = false;
-                case GLFW.GLFW_KEY_TAB -> modeFocus = 1 - modeFocus;
-                case GLFW.GLFW_KEY_UP -> modeFocus = 0;
-                case GLFW.GLFW_KEY_DOWN -> modeFocus = 1;
-                case GLFW.GLFW_KEY_ENTER, GLFW.GLFW_KEY_KP_ENTER, GLFW.GLFW_KEY_SPACE -> chooseMode(modeFocus == 1);
+                case InputConstants.KEY_ESCAPE -> settingsOpen = false;
+                case InputConstants.KEY_TAB -> modeFocus = 1 - modeFocus;
+                case InputConstants.KEY_UP -> modeFocus = 0;
+                case InputConstants.KEY_DOWN -> modeFocus = 1;
+                case InputConstants.KEY_RETURN, InputConstants.KEY_NUMPADENTER, InputConstants.KEY_SPACE -> chooseMode(modeFocus == 1);
                 default -> { }
             }
             return true;
         }
-        if (search.isFocused() && key != GLFW.GLFW_KEY_ESCAPE && key != GLFW.GLFW_KEY_TAB) {
-            search.keyPressed(key, scan, modifiers);
+        if (search.isFocused() && key != InputConstants.KEY_ESCAPE && key != InputConstants.KEY_TAB) {
+            search.keyPressed(event);
             return true;
         }
-        if (key == GLFW.GLFW_KEY_PAGE_DOWN || key == GLFW.GLFW_KEY_PAGE_UP) {
-            pageBy(key == GLFW.GLFW_KEY_PAGE_DOWN ? 1 : -1);
+        if (key == InputConstants.KEY_PAGEDOWN || key == InputConstants.KEY_PAGEUP) {
+            pageBy(key == InputConstants.KEY_PAGEDOWN ? 1 : -1);
             return true;
         }
-        return super.keyPressed(key, scan, modifiers);
+        return super.keyPressed(event);
     }
 
-    @Override protected void renderLabels(PoseStack pose, int mouseX, int mouseY) {
-        super.renderLabels(pose, mouseX, mouseY);
-        fit(pose, Component.translatable("screen.tmu.catalog"), 147, 32, 105, .86f, CREAM, true);
+    @Override protected void extractLabels(GuiGraphicsExtractor graphics) {
+        super.extractLabels(graphics);
+        fit(graphics, Component.translatable("screen.tmu.catalog"), 147, 32, 105, .86f, CREAM, true);
         if (query.isEmpty() && !search.isFocused()) {
-            fit(pose, Component.translatable("screen.tmu.search"), 27, 48, 90, .88f, 0xffb7a5c2, false);
+            fit(graphics, Component.translatable("screen.tmu.search"), 27, 48, 90, .88f, 0xffb7a5c2, false);
         }
         if (results.isEmpty()) {
-            fit(pose, Component.translatable("screen.tmu.empty"), 106, 96, 164, .87f, LILAC, true);
+            fit(graphics, Component.translatable("screen.tmu.empty"), 106, 96, 164, .87f, LILAC, true);
         } else {
             for (int i = 0; i < PAGE_SIZE && at(i) != null; i++) {
                 var entry = at(i);
                 int x = GRID_X + (i % COLUMNS) * STEP_X, y = GRID_Y + (i / COLUMNS) * STEP_Y;
                 var stack = stack(entry);
-                icon(stack, x + 4, y + 2, 14);
-                if (entry.locked()) dimIcon(pose, x + 4, y + 2);
-                cardText(pose, stack.getHoverName(), x + 21, y, entry.locked() ? LOCKED_TEXT : CREAM);
+                icon(graphics, stack, x + 4, y + 2, 14);
+                if (entry.locked()) dimIcon(graphics, x + 4, y + 2);
+                cardText(graphics, stack.getHoverName(), x + 21, y, entry.locked() ? LOCKED_TEXT : CREAM);
             }
         }
         var entry = current();
         if (entry != null) {
             var stack = stack(entry);
             if (entry.locked()) {
-                icon(stack, 228, 63, 25);
-                lock(pose, 258, 74);
-                fit(pose, stack.getHoverName(), 241, 89, 67, .85f, CREAM, true);
-                fit(pose, price(entry.cost()), 241, 98, 67, .77f, GOLD, true);
-                fit(pose, unlockStatus, 241, 107, 72, .72f, LILAC, true);
+                icon(graphics, stack, 228, 63, 25);
+                lock(graphics, 258, 74);
+                fit(graphics, stack.getHoverName(), 241, 89, 67, .85f, CREAM, true);
+                fit(graphics, price(entry.cost()), 241, 98, 67, .77f, GOLD, true);
+                fit(graphics, unlockStatus, 241, 107, 72, .72f, LILAC, true);
             } else {
-                icon(stack, 225, 64, 32);
-                fit(pose, stack.getHoverName(), 241, 97, 61, .85f, CREAM, true);
-                fit(pose, price(entry.cost()), 241, 106, 61, .75f, GOLD, true);
+                icon(graphics, stack, 225, 64, 32);
+                fit(graphics, stack.getHoverName(), 241, 97, 61, .85f, CREAM, true);
+                fit(graphics, price(entry.cost()), 241, 106, 61, .75f, GOLD, true);
             }
         } else {
-            fit(pose, Component.translatable("screen.tmu.preview_empty"), 241, 104, 63, .82f, LILAC, true);
+            fit(graphics, Component.translatable("screen.tmu.preview_empty"), 241, 104, 63, .82f, LILAC, true);
         }
-        fit(pose, Component.translatable("screen.tmu.page", page + 1, totalPages()), 107, 142, 61, .73f, CREAM, true);
+        fit(graphics, Component.translatable("screen.tmu.page", page + 1, totalPages()), 107, 142, 61, .73f, CREAM, true);
     }
 
-    private void dimIcon(PoseStack pose, int x, int y) {
-        pose.pushPose();
-        pose.translate(0, 0, 200);
-        fill(pose, x, y, x + 14, y + 14, 0x88272030);
-        lock(pose, x + 9, y + 8);
-        pose.popPose();
+    private void dimIcon(GuiGraphicsExtractor graphics, int x, int y) {
+        graphics.nextStratum();
+        graphics.fill( x, y, x + 14, y + 14, 0x88272030);
+        lock(graphics, x + 9, y + 8);
     }
 
-    private static void lock(PoseStack pose, int x, int y) {
+    private static void lock(GuiGraphicsExtractor graphics, int x, int y) {
         int color = 0xffd3a95e;
-        fill(pose, x + 1, y, x + 4, y + 1, color);
-        fill(pose, x + 1, y + 1, x + 2, y + 3, color);
-        fill(pose, x + 3, y + 1, x + 4, y + 3, color);
-        fill(pose, x, y + 2, x + 5, y + 5, color);
-        fill(pose, x + 2, y + 3, x + 3, y + 4, 0xff3c2c31);
+        graphics.fill( x + 1, y, x + 4, y + 1, color);
+        graphics.fill( x + 1, y + 1, x + 2, y + 3, color);
+        graphics.fill( x + 3, y + 1, x + 4, y + 3, color);
+        graphics.fill( x, y + 2, x + 5, y + 5, color);
+        graphics.fill( x + 2, y + 3, x + 3, y + 4, 0xff3c2c31);
     }
 
-    private static void gear(PoseStack pose, int x, int y) {
-        fill(pose, x + 2, y + 2, x + 6, y + 6, GOLD);
-        fill(pose, x + 3, y, x + 5, y + 2, GOLD);
-        fill(pose, x + 3, y + 6, x + 5, y + 8, GOLD);
-        fill(pose, x, y + 3, x + 2, y + 5, GOLD);
-        fill(pose, x + 6, y + 3, x + 8, y + 5, GOLD);
-        fill(pose, x + 3, y + 3, x + 5, y + 5, 0xff2d1c34);
+    private static void gear(GuiGraphicsExtractor graphics, int x, int y) {
+        graphics.fill( x + 2, y + 2, x + 6, y + 6, GOLD);
+        graphics.fill( x + 3, y, x + 5, y + 2, GOLD);
+        graphics.fill( x + 3, y + 6, x + 5, y + 8, GOLD);
+        graphics.fill( x, y + 3, x + 2, y + 5, GOLD);
+        graphics.fill( x + 6, y + 3, x + 8, y + 5, GOLD);
+        graphics.fill( x + 3, y + 3, x + 5, y + 5, 0xff2d1c34);
     }
 
-    private static void outline(PoseStack pose, int x, int y, int w, int h, int color) {
-        fill(pose, x, y, x + w, y + 1, color);
-        fill(pose, x, y + h - 1, x + w, y + h, color);
-        fill(pose, x, y + 1, x + 1, y + h - 1, color);
-        fill(pose, x + w - 1, y + 1, x + w, y + h - 1, color);
+    private static void outline(GuiGraphicsExtractor graphics, int x, int y, int w, int h, int color) {
+        graphics.fill( x, y, x + w, y + 1, color);
+        graphics.fill( x, y + h - 1, x + w, y + h, color);
+        graphics.fill( x, y + 1, x + 1, y + h - 1, color);
+        graphics.fill( x + w - 1, y + 1, x + w, y + h - 1, color);
     }
 
-    private void renderSettings(PoseStack pose, int mouseX, int mouseY, float delta) {
+    private void renderSettings(GuiGraphicsExtractor graphics) {
         int x = leftPos;
         int y = topPos;
-        pose.pushPose();
-        pose.translate(0, 0, 450);
-        fill(pose, x + 10, y + 27, x + 284, y + 151, 0xa5171120);
-        fill(pose, x + 55, y + 51, x + 242, y + 141, 0xd0120c18);
-        fill(pose, x + 54, y + 48, x + 240, y + 139, 0xff30273b);
-        outline(pose, x + 54, y + 48, 186, 91, GOLD);
-        fit(pose, Component.translatable("screen.tmu.discovery_mode"), x + 147, y + 55, 162, .94f, CREAM, true);
-        for (var option : modeOptions) option.render(pose, mouseX, mouseY, delta);
+        graphics.nextStratum();
+        graphics.fill( x + 10, y + 27, x + 284, y + 151, 0xa5171120);
+        graphics.fill( x + 55, y + 51, x + 242, y + 141, 0xd0120c18);
+        graphics.fill( x + 54, y + 48, x + 240, y + 139, 0xff30273b);
+        outline(graphics, x + 54, y + 48, 186, 91, GOLD);
+        fit(graphics, Component.translatable("screen.tmu.discovery_mode"), x + 147, y + 55, 162, .94f, CREAM, true);
+        for (var option : modeOptions) option.extractRenderState(graphics);
         var focused = modeOptions.get(modeFocus);
-        outline(pose, focused.x - 1, focused.y - 1, 158, 20, 0xffb794d1);
-        fit(pose, Component.translatable("screen.tmu.mode_items_help"), x + 147, y + 89, 172, .73f, LILAC, true);
-        fit(pose, Component.translatable("screen.tmu.mode_paid_help"), x + 147, y + 125, 172, .73f, LILAC, true);
-        pose.popPose();
+        outline(graphics, focused.getX() - 1, focused.getY() - 1, 158, 20, 0xffb794d1);
+        fit(graphics, Component.translatable("screen.tmu.mode_items_help"), x + 147, y + 89, 172, .73f, LILAC, true);
+        fit(graphics, Component.translatable("screen.tmu.mode_paid_help"), x + 147, y + 125, 172, .73f, LILAC, true);
     }
 
-    private void cardText(PoseStack pose, Component name, int x, int y, int color) {
+    private void cardText(GuiGraphicsExtractor graphics, Component name, int x, int y, int color) {
         if (font.width(name) <= 52 || !name.getString().contains(" ")) {
             String text = name.getString();
             if (font.width(text) > 63) text = font.plainSubstrByWidth(text, 57).stripTrailing() + "…";
-            fit(pose, Component.literal(text), x, y + 6, 33, .74f, color, false);
+            fit(graphics, Component.literal(text), x, y + 6, 33, .74f, color, false);
             return;
         }
         var lines = font.split(name, 55);
-        pose.pushPose();
-        pose.translate(x, y + 3, 0);
-        pose.scale(.60f, .60f, 1);
+        var pose = graphics.pose();
+        pose.pushMatrix();
+        pose.translate(x, y + 3);
+        pose.scale(.60f);
         for (int i = 0; i < Math.min(2, lines.size()); i++) {
-            font.drawShadow(pose, lines.get(i), 0, i * font.lineHeight, color);
+            graphics.text(font, lines.get(i), 0, i * font.lineHeight, color);
         }
-        pose.popPose();
+        pose.popMatrix();
     }
 
-    @Override public void render(PoseStack pose, int x, int y, float delta) {
+    @Override public void extractRenderState(GuiGraphicsExtractor graphics) {
+        int x = graphics.mouseX(), y = graphics.mouseY();
         if (known != menu.catalog()) updateResults();
-        super.render(pose, x, y, delta);
+        super.extractRenderState(graphics);
         if (settingsOpen) {
-            renderSettings(pose, x, y, delta);
+            renderSettings(graphics);
             return;
         }
         for (int i = 0; i < PAGE_SIZE && at(i) != null; i++) {
             if (cards.get(i).isMouseOver(x, y)) {
                 var entry = at(i);
                 var item = stack(entry);
-                var lines = new ArrayList<>(getTooltipFromItem(item));
+                var lines = new ArrayList<>(getTooltipFromItem(minecraft, item));
                 String hint = entry.locked() ? "screen.tmu.locked"
                         : entry.favorite() ? "screen.tmu.favorite.remove" : "screen.tmu.favorite.add";
                 lines.add(Component.translatable(hint).withStyle(ChatFormatting.GRAY));
-                renderTooltip(pose, lines, item.getTooltipImage(), x, y, item);
+                graphics.setTooltipForNextFrame(font, lines, item.getTooltipImage(), item, x, y);
                 return;
             }
         }
-        for (PanelButton filter : filters) filter.tooltipAt(pose, x, y);
+        for (PanelButton filter : filters) filter.tooltipAt(graphics, x, y);
     }
 }

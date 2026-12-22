@@ -2,7 +2,8 @@ package io.github.petrickfaria.tmu;
 
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
-import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.MenuProvider;
@@ -20,7 +21,7 @@ public final class TmuEntity extends BlockEntity implements MenuProvider {
     public TmuEntity(BlockPos pos, BlockState state) { super(Tmu.ENTITY.get(), pos, state); }
 
     boolean active() {
-        return level != null && !level.isClientSide && !isRemoved() && level.getBlockEntity(worldPosition) == this;
+        return level != null && !level.isClientSide() && !isRemoved() && level.getBlockEntity(worldPosition) == this;
     }
 
     boolean hasContents() { return legacy != null; }
@@ -35,17 +36,17 @@ public final class TmuEntity extends BlockEntity implements MenuProvider {
     TmuAccount openAccount(Player player) {
         var data = TmuPlayerData.get((ServerLevel) level);
         if (legacy != null && !data.claim(source(), legacy, player.getUUID())) {
-            player.displayClientMessage(Component.translatable("screen.tmu.migration_pending"), false);
+            player.sendSystemMessage(Component.translatable("screen.tmu.migration_pending"));
         }
         return data.account(player.getUUID());
     }
 
     private String source() {
         if (!legacySource.isEmpty()) return legacySource;
-        return level.dimension().location() + "/" + worldPosition.asLong();
+        return level.dimension().identifier() + "/" + worldPosition.asLong();
     }
 
-    @Override protected void saveAdditional(CompoundTag tag) {
+    @Override protected void saveAdditional(ValueOutput tag) {
         super.saveAdditional(tag);
         if (legacy != null) {
             legacy.save(tag);
@@ -53,12 +54,12 @@ public final class TmuEntity extends BlockEntity implements MenuProvider {
         }
     }
 
-    @Override public void load(CompoundTag tag) {
-        super.load(tag);
+    @Override protected void loadAdditional(ValueInput tag) {
+        super.loadAdditional(tag);
         var previous = new TmuAccount(() -> {});
         previous.load(tag);
         legacy = previous.hasContents() ? previous : null;
-        legacySource = tag.getString("LegacySource");
+        legacySource = tag.getStringOr("LegacySource", "");
     }
 
     @Override public Component getDisplayName() { return Component.translatable("block.tmu.transmuter"); }
