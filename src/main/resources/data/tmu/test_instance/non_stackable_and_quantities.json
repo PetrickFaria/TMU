@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "tmu:non_stackable_and_quantities",
+  "environment": "minecraft:default",
+  "structure": "tmu:empty",
+  "max_ticks": 100
+}

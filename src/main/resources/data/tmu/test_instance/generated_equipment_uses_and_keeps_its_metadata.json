@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "tmu:generated_equipment_uses_and_keeps_its_metadata",
+  "environment": "minecraft:default",
+  "structure": "tmu:empty",
+  "max_ticks": 100
+}

@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "tmu:entry_prices_and_metadata",
+  "environment": "minecraft:default",
+  "structure": "tmu:empty",
+  "max_ticks": 100
+}

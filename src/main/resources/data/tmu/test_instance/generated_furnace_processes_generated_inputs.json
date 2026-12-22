@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "tmu:generated_furnace_processes_generated_inputs",
+  "environment": "minecraft:default",
+  "structure": "tmu:empty",
+  "max_ticks": 100
+}

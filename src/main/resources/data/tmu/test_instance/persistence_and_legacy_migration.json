@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "tmu:persistence_and_legacy_migration",
+  "environment": "minecraft:default",
+  "structure": "tmu:empty",
+  "max_ticks": 100
+}

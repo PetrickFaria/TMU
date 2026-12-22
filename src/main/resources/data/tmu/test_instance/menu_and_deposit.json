@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "tmu:menu_and_deposit",
+  "environment": "minecraft:default",
+  "structure": "tmu:empty",
+  "max_ticks": 100
+}

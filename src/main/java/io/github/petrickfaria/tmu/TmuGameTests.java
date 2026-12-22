@@ -5,38 +5,23 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.Locale;
 import net.minecraft.core.BlockPos;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraftforge.common.capabilities.ForgeCapabilities;
-import net.minecraftforge.event.RegisterGameTestsEvent;
-import net.minecraftforge.gametest.GameTestHolder;
-import net.minecraftforge.gametest.PrefixGameTestTemplate;
 
-@GameTestHolder(Tmu.ID)
-@PrefixGameTestTemplate(false)
 public final class TmuGameTests {
     private static final BlockPos POS = new BlockPos(1, 1, 1);
-    private static final ResourceLocation DIRT = new ResourceLocation("minecraft", "dirt");
-    private static final ResourceLocation FRAG = Tmu.id("fragmentite");
+    private static final Identifier DIRT = Identifier.fromNamespaceAndPath("minecraft", "dirt");
+    private static final Identifier FRAG = Tmu.id("fragmentite");
 
     private TmuGameTests() {}
 
-    static void register(RegisterGameTestsEvent event) {
-        event.register(TmuGameTests.class);
-        event.register(TmuGeneratedGameTests.class);
-        event.register(TmuDiscoveryGameTests.class);
-        event.register(TmuBalanceGameTests.class);
-        event.register(TmuArcaneGameTests.class);
-        event.register(TmuPriceGameTests.class);
-    }
 
-    @GameTest(template = "empty")
     public static void registrationAndShape(GameTestHelper test) {
         var entity = machine(test);
         check(entity.getType() == Tmu.ENTITY.get(), "Wrong block entity type");
@@ -47,34 +32,32 @@ public final class TmuGameTests {
         test.succeed();
     }
 
-    @GameTest(template = "empty")
     public static void menuAndDeposit(GameTestHelper test) {
         var entity = machine(test);
-        var player = test.makeMockPlayer();
+        var player = test.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
         player.setPos(entity.getBlockPos().getX() + .5, entity.getBlockPos().getY(), entity.getBlockPos().getZ() + .5);
         var account = entity.openAccount(player);
         var menu = (TmuMenu) entity.createMenu(1, player.getInventory(), player);
         var second = (TmuMenu) entity.createMenu(2, player.getInventory(), player);
         check(menu.slots.size() == 42 && menu.stillValid(player), "Menu failed to bind its six TMU and 36 player slots");
         menu.setCarried(new ItemStack(Tmu.FRAGMENTITE.get(), 2));
-        menu.clicked(0, 0, ClickType.PICKUP, player);
+        menu.clicked(0, 0, ContainerInput.PICKUP, player);
         check(menu.getSlot(0).getItem().isEmpty() && menu.getCarried().isEmpty()
                 && account.balance() == 100 * 16, "Direct deposit failed");
         player.getInventory().setItem(9, new ItemStack(Items.DIRT, 32));
-        menu.clicked(TmuMenu.PLAYER_START, 0, ClickType.QUICK_MOVE, player);
+        menu.clicked(TmuMenu.PLAYER_START, 0, ContainerInput.QUICK_MOVE, player);
         player.getInventory().setItem(0, new ItemStack(Items.DIRT, 8));
-        second.clicked(TmuMenu.PLAYER_START + 27, 0, ClickType.QUICK_MOVE, player);
-        menu.clicked(TmuMenu.PLAYER_START + 27, 0, ClickType.QUICK_MOVE, player);
+        second.clicked(TmuMenu.PLAYER_START + 27, 0, ContainerInput.QUICK_MOVE, player);
+        menu.clicked(TmuMenu.PLAYER_START + 27, 0, ContainerInput.QUICK_MOVE, player);
         check(account.balance() == 140 * 16 && account.discoveries().equals(List.of(FRAG, DIRT)), "Shift or discovery failed");
         player.getInventory().setItem(9, new ItemStack(Items.BARRIER, 1));
-        menu.clicked(TmuMenu.PLAYER_START, 0, ClickType.QUICK_MOVE, player);
+        menu.clicked(TmuMenu.PLAYER_START, 0, ContainerInput.QUICK_MOVE, player);
         check(player.getInventory().getItem(9).is(Items.BARRIER) && account.balance() == 140 * 16, "Invalid item was consumed");
         test.setBlock(POS, Blocks.AIR);
         check(!menu.stillValid(player) && !second.stillValid(player), "Removed machine still accessible");
         test.succeed();
     }
 
-    @GameTest(template = "empty")
     public static void catalogNavigationAndPersonalBalance(GameTestHelper test) {
         var machine = machine(test);
         var secondPos = POS.east(2);
@@ -100,7 +83,7 @@ public final class TmuGameTests {
                 "Catalog must hide only machine slots");
         check(main.getCarried() == held && main.getCarried().getCount() == 3, "Navigation changed carried stack");
         first.getInventory().setItem(9, new ItemStack(Items.DIRT, 8));
-        main.clicked(TmuMenu.PLAYER_START, 0, ClickType.QUICK_MOVE, first);
+        main.clicked(TmuMenu.PLAYER_START, 0, ContainerInput.QUICK_MOVE, first);
         check(first.getInventory().getItem(0).getCount() == 8 && account.balance() == 51 * 16,
                 "Catalog shift-click transmuted instead of moving inventory stack");
         check(!submit(main, first, 3, Packets.Action.SELECT, Tmu.id("unknown"), 0), "Undiscovered selection accepted");
@@ -128,7 +111,6 @@ public final class TmuGameTests {
         test.succeed();
     }
 
-    @GameTest(template = "empty")
     public static void balanceCycleAndPacketRoundTrip(GameTestHelper test) {
         int[] values = {0, 250, 500, 750, 999, 1000, 1001, 1250, 1850, 2000, 2500};
         float[] expected = {0, .25f, .5f, .75f, .999f, 1, .001f, .25f, .85f, 1, .5f};
@@ -162,19 +144,18 @@ public final class TmuGameTests {
     }
 
     private static net.minecraft.world.entity.player.Player nearbyPlayer(GameTestHelper test, TmuEntity entity) {
-        var player = test.makeMockPlayer();
+        var player = test.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
         var pos = entity.getBlockPos();
         player.setPos(pos.getX() + .5, pos.getY(), pos.getZ() + .5);
         return player;
     }
 
     private static boolean submit(TmuMenu menu, net.minecraft.world.entity.player.Player player, long sequence,
-                                  Packets.Action action, ResourceLocation item, int quantity) {
+                                  Packets.Action action, Identifier item, int quantity) {
         long expectedCost = action == Packets.Action.ORDER ? Prices.price(item) : 0;
         return menu.handle(new Packets.Request(menu.containerId, menu.session(), sequence, action, item, quantity, expectedCost), player);
     }
 
-    @GameTest(template = "empty")
     public static void outputCapacityAndPenalty(GameTestHelper test) {
         var account = new TmuAccount(() -> {});
         check(account.produce(DIRT, 5) == 0, "Undiscovered item minted");
@@ -190,13 +171,12 @@ public final class TmuGameTests {
         test.succeed();
     }
 
-    @GameTest(template = "empty")
     public static void nonStackableAndQuantities(GameTestHelper test) {
         var account = new TmuAccount(() -> {});
         account.deposit(new ItemStack(Items.SADDLE));
         account.deposit(new ItemStack(Tmu.FRAGMENTITE.get(), 64));
         account.deposit(new ItemStack(Items.DIAMOND, 12));
-        check(account.produce(new ResourceLocation("minecraft", "saddle"), 5) == 5, "Non-stackable limit");
+        check(account.produce(Identifier.fromNamespaceAndPath("minecraft", "saddle"), 5) == 5, "Non-stackable limit");
         for (int i = 0; i < 5; i++) {
             check(account.output().getItem(i).getCount() == 1, "Non-stackable stack larger than one");
             account.output().removeItemNoUpdate(i);
@@ -209,7 +189,6 @@ public final class TmuGameTests {
         test.succeed();
     }
 
-    @GameTest(template = "empty")
     public static void persistenceAndLegacyMigration(GameTestHelper test) {
         var terminal = machine(test);
         var old = new TmuAccount(() -> {});
@@ -219,8 +198,9 @@ public final class TmuGameTests {
         check(old.select(FRAG) && old.toggleFavorite(DIRT), "Could not prepare a 1.3.0 save");
         var legacy = old.save(new net.minecraft.nbt.CompoundTag());
         legacy.putString("LegacySource", java.util.UUID.randomUUID().toString());
-        terminal.load(legacy);
-        var drops = Block.getDrops(terminal.getBlockState(), test.getLevel(), terminal.getBlockPos(), terminal);
+        terminal.loadCustomOnly(net.minecraft.world.level.storage.TagValueInput.create(
+                net.minecraft.util.ProblemReporter.DISCARDING, test.getLevel().registryAccess(), legacy));
+        var drops = Block.getDrops(terminal.getBlockState(), test.getLevel(), terminal.getBlockPos(), terminal, null, ItemStack.EMPTY);
         check(drops.size() == 1 && drops.get(0).is(Tmu.BLOCK_ITEM.get()), "Expected one legacy block drop");
 
         var player = nearbyPlayer(test, terminal);
@@ -256,7 +236,7 @@ public final class TmuGameTests {
         check(saved.balance() == balance && saved.discoveries().equals(List.of(DIRT, FRAG))
                 && FRAG.equals(saved.selection()) && saved.isFavorite(DIRT) && saved.catalogOrder() == 3
                 && Prices.generated(saved.output().getItem(0)), "Player data did not survive reload");
-        String receipt = drops.get(0).getTag().getCompound("BlockEntityTag").getString("LegacySource");
+        String receipt = drops.get(0).get(net.minecraft.core.component.DataComponents.BLOCK_ENTITY_DATA).copyTagWithoutId().getStringOr("LegacySource", "");
         check(!receipt.isEmpty() && reloaded.claim(receipt, old, other.getUUID())
                 && reloaded.account(other.getUUID()).balance() == 0, "Migration receipt did not survive reload");
 
@@ -269,7 +249,6 @@ public final class TmuGameTests {
         test.succeed();
     }
 
-    @GameTest(template = "empty")
     public static void priceAndCatalogRules(GameTestHelper test) {
         int[][] cases = {{1,1},{8,8},{32,30},{64,65},{128,130},{256,255},{1024,1025},{8192,8190}};
         for (int[] row : cases) check(Prices.quantize(BigDecimal.valueOf(row[0])) == row[1] * 16, "Bad rounding");
@@ -294,7 +273,6 @@ public final class TmuGameTests {
         test.succeed();
     }
 
-    @GameTest(template = "empty")
     public static void favoriteMenuAndOrdering(GameTestHelper test) {
         var entity = machine(test);
         var player = nearbyPlayer(test, entity);
@@ -323,10 +301,10 @@ public final class TmuGameTests {
         check(account.balance() == balance && DIRT.equals(account.selection()) && account.output().isEmpty(),
                 "Favorites altered the trade or selected item");
 
-        var apple = new Packets.Entry(new ResourceLocation("minecraft", "apple"), 20, true);
-        var gold = new Packets.Entry(new ResourceLocation("minecraft", "gold_ingot"), 90, false);
+        var apple = new Packets.Entry(Identifier.fromNamespaceAndPath("minecraft", "apple"), 20, true);
+        var gold = new Packets.Entry(Identifier.fromNamespaceAndPath("minecraft", "gold_ingot"), 90, false);
         var dirt = new Packets.Entry(DIRT, 10, false);
-        var iron = new Packets.Entry(new ResourceLocation("minecraft", "iron_ingot"), 30, true);
+        var iron = new Packets.Entry(Identifier.fromNamespaceAndPath("minecraft", "iron_ingot"), 30, true);
         var entries = List.of(gold, dirt, iron, apple);
         var names = java.util.Map.of(apple.id(), "Maçã", gold.id(), "Barra de ouro", dirt.id(), "Terra", iron.id(), "Barra de ferro");
         var locale = Locale.forLanguageTag("pt-BR");
@@ -343,7 +321,6 @@ public final class TmuGameTests {
         test.succeed();
     }
 
-    @GameTest(template = "empty")
     public static void entryPricesAndMetadata(GameTestHelper test) {
         var entity = machine(test);
         var player = nearbyPlayer(test, entity);
@@ -351,11 +328,11 @@ public final class TmuGameTests {
         var menu = (TmuMenu) entity.createMenu(1, player.getInventory(), player);
 
         menu.setCarried(new ItemStack(Items.BUCKET, 2));
-        menu.clicked(0, 0, ClickType.PICKUP, player);
+        menu.clicked(0, 0, ContainerInput.PICKUP, player);
         check(menu.getCarried().isEmpty() && menu.getSlot(0).getItem().isEmpty() && account.balance() == 1540 * 16,
                 "Empty buckets were not deposited");
         player.getInventory().setItem(9, new ItemStack(Items.RAW_IRON, 3));
-        menu.clicked(TmuMenu.PLAYER_START, 0, ClickType.QUICK_MOVE, player);
+        menu.clicked(TmuMenu.PLAYER_START, 0, ContainerInput.QUICK_MOVE, player);
         check(player.getInventory().getItem(9).isEmpty() && account.balance() == (1540 + 765) * 16,
                 "Raw iron was not credited separately");
         check(account.deposit(new ItemStack(Items.GRASS_BLOCK)) && account.balance() == (1540 + 765 + 2) * 16,
@@ -368,23 +345,23 @@ public final class TmuGameTests {
         check(half == 2440 && account.deposit(shield), "Wear was not reflected in the shield's redemption");
         var marked = new ItemStack(Items.SHIELD);
         marked.setDamageValue(marked.getMaxDamage() / 2);
-        marked.getOrCreateTag().putBoolean(Prices.GENERATED, true);
+        Prices.markGenerated(marked);
         check(Prices.redemption(marked) == half * 3 / 4, "Loss of value for wear and provenance did not compose");
         check(account.deposit(marked), "Generated shield with normal durability metadata was refused");
 
         var decorated = new ItemStack(Items.SHIELD);
-        decorated.enchant(net.minecraft.world.item.enchantment.Enchantments.UNBREAKING, 1);
+        decorated.enchant(test.getLevel().registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT)
+                .getOrThrow(net.minecraft.world.item.enchantment.Enchantments.UNBREAKING), 1);
         player.getInventory().setItem(9, decorated);
-        menu.clicked(TmuMenu.PLAYER_START, 0, ClickType.QUICK_MOVE, player);
+        menu.clicked(TmuMenu.PLAYER_START, 0, ContainerInput.QUICK_MOVE, player);
         check(player.getInventory().getItem(9) == decorated, "Enchanted shield was lost");
         var water = new ItemStack(Items.WATER_BUCKET);
         menu.setCarried(water);
-        menu.clicked(0, 0, ClickType.PICKUP, player);
+        menu.clicked(0, 0, ContainerInput.PICKUP, player);
         check(menu.getCarried() == water && Prices.redemption(water, 1600) == 0, "Filled bucket lost its contents");
         test.succeed();
     }
 
-    @GameTest(template = "empty")
     public static void tooltipAndCustomPrices(GameTestHelper test) {
         var overrides = com.google.gson.JsonParser.parseString("""
                 {"minecraft:iron_ingot":300,"minecraft:dirt":0,"tmu:fragmentite":999}
@@ -398,8 +375,8 @@ public final class TmuGameTests {
         var original = net.minecraft.network.chat.Component.literal("Original");
         lines.add(original);
         var sample = new ItemStack(Items.DIAMOND, 64);
-        sample.getOrCreateTag().putBoolean(Prices.GENERATED, true);
-        long cost = Prices.price(new ResourceLocation("minecraft", "diamond"));
+        Prices.markGenerated(sample);
+        long cost = Prices.price(Identifier.fromNamespaceAndPath("minecraft", "diamond"));
         var locale = Locale.forLanguageTag("pt-BR");
         PriceTooltip.append(lines, sample, cost, locale);
         PriceTooltip.append(lines, sample, cost, locale);
@@ -437,7 +414,6 @@ public final class TmuGameTests {
         test.succeed();
     }
 
-    @GameTest(template = "empty")
     public static void horizontalFacing(GameTestHelper test) {
         var entity = machine(test);
         var pos = entity.getBlockPos();
@@ -460,7 +436,6 @@ public final class TmuGameTests {
         test.succeed();
     }
 
-    @GameTest(template = "empty")
     public static void economyAudit(GameTestHelper test) throws java.io.IOException {
         var ids = net.minecraftforge.registries.ForgeRegistries.ITEMS.getKeys().stream()
                 .sorted().toList();
@@ -487,12 +462,9 @@ public final class TmuGameTests {
                 continue;
             }
             var stack = new ItemStack(net.minecraftforge.registries.ForgeRegistries.ITEMS.getValue(id));
-            if (stack.getItem().getCraftingRemainingItem() == Items.BUCKET) {
+            if (Prices.returnsBucket(stack)) {
                 check(!account.canDeposit(stack), "Priced filled bucket can lose its contents: " + id);
                 rows.add(label + Prices.format(price, Locale.ROOT) + "\tbalde com conteúdo");
-            } else if (!stack.serializeNBT().getCompound("ForgeCaps").isEmpty()) {
-                check(!account.canDeposit(stack), "Priced item can lose its Forge capability data: " + id);
-                rows.add(label + Prices.format(price, Locale.ROOT) + "\tdados Forge armazenados");
             } else if (!Prices.supportedStack(stack)) {
                 check(!account.canDeposit(stack), "Priced item can lose unaccounted NBT: " + id);
                 rows.add(label + Prices.format(price, Locale.ROOT) + "\tNBT especial no item padrão");
@@ -521,6 +493,6 @@ public final class TmuGameTests {
     }
 
     private static void check(boolean condition, String message) {
-        if (!condition) throw new net.minecraft.gametest.framework.GameTestAssertException(message);
+        if (!condition) throw new net.minecraft.gametest.framework.GameTestAssertException(net.minecraft.network.chat.Component.literal(message), 0);
     }
 }

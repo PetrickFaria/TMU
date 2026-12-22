@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "tmu:favorite_menu_and_ordering",
+  "environment": "minecraft:default",
+  "structure": "tmu:empty",
+  "max_ticks": 100
+}

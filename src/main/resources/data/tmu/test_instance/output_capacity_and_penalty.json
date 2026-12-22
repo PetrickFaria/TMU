@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "tmu:output_capacity_and_penalty",
+  "environment": "minecraft:default",
+  "structure": "tmu:empty",
+  "max_ticks": 100
+}

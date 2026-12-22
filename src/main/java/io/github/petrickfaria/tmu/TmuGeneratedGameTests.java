@@ -1,60 +1,50 @@
 package io.github.petrickfaria.tmu;
 
-import com.mojang.authlib.GameProfile;
 import java.util.List;
-import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.NonNullList;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.Container;
-import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.effect.MobEffects;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.inventory.FurnaceMenu;
 import net.minecraft.world.inventory.CraftingMenu;
-import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CrossbowItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.alchemy.PotionUtils;
 import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.item.trading.MerchantOffer;
-import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DispenserBlock;
 import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
-import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.entity.BrewingStandBlockEntity;
 import net.minecraft.world.level.block.entity.DispenserBlockEntity;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.util.FakePlayer;
-import net.minecraftforge.gametest.GameTestHolder;
-import net.minecraftforge.gametest.PrefixGameTestTemplate;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.trading.ItemCost;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraftforge.registries.ForgeRegistries;
 
-@GameTestHolder(Tmu.ID)
-@PrefixGameTestTemplate(false)
 public final class TmuGeneratedGameTests {
     private static final BlockPos POS = new BlockPos(2, 1, 2);
     private static final InteractionHand HAND = InteractionHand.MAIN_HAND;
 
     private TmuGeneratedGameTests() {}
 
-    @GameTest(template = "empty")
     public static void generatedChestOpensAndConnects(GameTestHelper test) {
         var player = player(test);
         var chest = generated(Items.CHEST, 2);
@@ -76,7 +66,7 @@ public final class TmuGeneratedGameTests {
         require(menu.getContainer().getContainerSize() == 54, "Adjacent generated chests did not connect");
 
         menu.setCarried(generated(Items.ARROW, 7));
-        menu.clicked(0, 0, ClickType.PICKUP, player);
+        menu.clicked(0, 0, ContainerInput.PICKUP, player);
         var arrows = menu.getSlot(0).getItem();
         require(menu.getCarried().isEmpty() && arrows.is(Items.ARROW) && arrows.getCount() == 7,
                 "Chest inventory did not store the stack");
@@ -93,7 +83,6 @@ public final class TmuGeneratedGameTests {
         test.succeed();
     }
 
-    @GameTest(template = "empty")
     public static void generatedFurnaceProcessesGeneratedInputs(GameTestHelper test) {
         var player = player(test);
         var furnace = generated(Items.FURNACE, 1);
@@ -124,7 +113,6 @@ public final class TmuGeneratedGameTests {
         test.succeed();
     }
 
-    @GameTest(template = "empty")
     public static void generatedFunctionalBlocksPlace(GameTestHelper test) {
         var player = player(test);
         for (Item item : List.of(Items.BLAST_FURNACE, Items.SMOKER, Items.HOPPER, Items.DROPPER, Items.DISPENSER,
@@ -140,7 +128,6 @@ public final class TmuGeneratedGameTests {
         test.succeed();
     }
 
-    @GameTest(template = "empty")
     public static void generatedMaterialsWorkInVanillaStations(GameTestHelper test) {
         var player = player(test);
         test.setBlock(POS, Blocks.CRAFTING_TABLE);
@@ -150,28 +137,27 @@ public final class TmuGeneratedGameTests {
         var menu = (CraftingMenu) player.containerMenu;
         player.setItemInHand(HAND, ItemStack.EMPTY);
         menu.setCarried(log);
-        menu.clicked(1, 0, ClickType.PICKUP, player);
+        menu.clicked(1, 0, ContainerInput.PICKUP, player);
         require(menu.getSlot(0).getItem().is(Items.OAK_PLANKS), "Crafting rejected a generated log");
-        menu.clicked(0, 0, ClickType.PICKUP, player);
+        menu.clicked(0, 0, ContainerInput.PICKUP, player);
         require(menu.getSlot(1).getItem().isEmpty() && menu.getCarried().is(Items.OAK_PLANKS)
                 && menu.getCarried().getCount() == 4, "Crafting did not consume one log for exactly four planks");
         menu.setCarried(ItemStack.EMPTY);
         player.closeContainer();
 
         var currency = generated(Items.EMERALD, 2);
-        var offer = new MerchantOffer(new ItemStack(Items.EMERALD), new ItemStack(Items.BREAD), 12, 0, .1f);
+        var offer = new MerchantOffer(new ItemCost(Items.EMERALD), new ItemStack(Items.BREAD), 12, 0, .1f);
         require(offer.take(currency, ItemStack.EMPTY) && currency.getCount() == 1 && Prices.generated(currency),
                 "Vanilla merchant rejected marked currency or consumed the wrong amount");
         test.succeed();
     }
 
-    @GameTest(template = "empty")
     public static void markedShulkerRemainsAContainer(GameTestHelper test) {
         var box = generated(Items.SHULKER_BOX, 1);
         var contents = NonNullList.withSize(27, ItemStack.EMPTY);
         contents.set(4, new ItemStack(Items.DIAMOND, 5));
-        BlockItem.setBlockEntityData(box, BlockEntityType.SHULKER_BOX,
-                ContainerHelper.saveAllItems(new CompoundTag(), contents));
+        box.set(net.minecraft.core.component.DataComponents.CONTAINER,
+                net.minecraft.world.item.component.ItemContainerContents.fromItems(contents));
         place(test, player(test), POS, box);
         test.assertBlockPresent(Blocks.SHULKER_BOX, POS);
         var container = (Container) test.getLevel().getBlockEntity(test.absolutePos(POS));
@@ -180,20 +166,19 @@ public final class TmuGeneratedGameTests {
         test.succeed();
     }
 
-    @GameTest(template = "empty")
     public static void generatedMaterialsBrewAndDispense(GameTestHelper test) {
         var player = player(test);
         place(test, player, POS, generated(Items.BREWING_STAND, 1));
         var level = test.getLevel();
         var pos = test.absolutePos(POS);
         var brewing = (BrewingStandBlockEntity) level.getBlockEntity(pos);
-        brewing.setItem(0, marked(PotionUtils.setPotion(new ItemStack(Items.POTION), Potions.WATER)));
+        brewing.setItem(0, marked(PotionContents.createItemStack(Items.POTION, Potions.WATER)));
         brewing.setItem(3, generated(Items.NETHER_WART, 1));
         brewing.setItem(4, generated(Items.BLAZE_POWDER, 1));
         for (int tick = 0; tick <= 400; tick++) {
             BrewingStandBlockEntity.serverTick(level, pos, level.getBlockState(pos), brewing);
         }
-        require(PotionUtils.getPotion(brewing.getItem(0)) == Potions.AWKWARD && brewing.getItem(3).isEmpty()
+        require(brewing.getItem(0).get(DataComponents.POTION_CONTENTS).is(Potions.AWKWARD) && brewing.getItem(3).isEmpty()
                 && brewing.getItem(4).isEmpty(), "Brewing did not consume generated fuel and ingredients normally");
 
         var base = POS.west();
@@ -208,7 +193,6 @@ public final class TmuGeneratedGameTests {
         });
     }
 
-    @GameTest(template = "empty")
     public static void generatedEquipmentUsesAndKeepsItsMetadata(GameTestHelper test) {
         var player = player(test);
         var shield = generated(Items.SHIELD, 1);
@@ -217,18 +201,20 @@ public final class TmuGeneratedGameTests {
         player.stopUsingItem();
 
         var bow = generated(Items.BOW, 1);
-        bow.setHoverName(Component.literal("TMU GameTest"));
+        bow.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, Component.literal("TMU GameTest"));
         player.getInventory().setItem(9, generated(Items.ARROW, 2));
         use(test, player, bow);
-        bow.releaseUsing(test.getLevel(), player, bow.getUseDuration() - 20);
-        require(bow.getDamageValue() == 1 && Prices.generated(bow) && bow.hasCustomHoverName()
+        bow.releaseUsing(test.getLevel(), player, bow.getUseDuration(player) - 20);
+        require(bow.getDamageValue() == 1 && Prices.generated(bow) && bow.has(net.minecraft.core.component.DataComponents.CUSTOM_NAME)
                 && player.getInventory().getItem(9).getCount() == 1, "Bow shot lost metadata or consumed the wrong amount");
-        test.assertEntityPresent(EntityType.ARROW);
+        test.assertEntityPresent(net.minecraft.world.entity.EntityTypes.ARROW);
         player.stopUsingItem();
 
         var crossbow = generated(Items.CROSSBOW, 1);
         use(test, player, crossbow);
-        crossbow.releaseUsing(test.getLevel(), player, crossbow.getUseDuration() - CrossbowItem.getChargeDuration(crossbow));
+        int chargedAt = crossbow.getUseDuration(player) - CrossbowItem.getChargeDuration(crossbow, player);
+        crossbow.onUseTick(test.getLevel(), player, chargedAt);
+        crossbow.releaseUsing(test.getLevel(), player, chargedAt);
         require(CrossbowItem.isCharged(crossbow) && player.getInventory().getItem(9).isEmpty(),
                 "Generated crossbow could not load exactly one arrow");
         player.stopUsingItem();
@@ -237,12 +223,12 @@ public final class TmuGeneratedGameTests {
                 "Generated crossbow could not fire");
 
         var armor = generated(Items.IRON_CHESTPLATE, 1);
-        armor.enchant(Enchantments.UNBREAKING, 1);
-        var tag = armor.getTag().copy();
+        armor.enchant(test.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.UNBREAKING), 1);
+        var tag = armor.getComponentsPatch();
         use(test, player, armor);
         require(player.getMainHandItem().isEmpty()
                 && player.getItemBySlot(EquipmentSlot.CHEST).is(Items.IRON_CHESTPLATE)
-                && tag.equals(player.getItemBySlot(EquipmentSlot.CHEST).getTag()), "Equipping changed the armour's metadata");
+                && tag.equals(player.getItemBySlot(EquipmentSlot.CHEST).getComponentsPatch()), "Equipping changed the armour's metadata");
         var pickaxe = generated(Items.IRON_PICKAXE, 1);
         var target = test.absolutePos(POS);
         test.setBlock(POS, Blocks.STONE);
@@ -251,13 +237,13 @@ public final class TmuGeneratedGameTests {
                 "Generated pickaxe could not mine normally");
         test.assertBlockPresent(Blocks.AIR, POS);
         var sword = generated(Items.IRON_SWORD, 1);
-        var targetMob = test.spawn(EntityType.COW, POS);
+        var targetMob = test.spawn(net.minecraft.world.entity.EntityTypes.COW, POS);
         sword.hurtEnemy(targetMob, player);
+        sword.postHurtEnemy(targetMob, player);
         require(sword.getDamageValue() == 1 && Prices.generated(sword), "Generated sword lost its normal hit durability");
         test.succeed();
     }
 
-    @GameTest(template = "empty")
     public static void markedBucketsAndVehiclesUseVanillaActions(GameTestHelper test) {
         var player = player(test);
         var north = test.absolutePos(POS.north(2));
@@ -276,7 +262,7 @@ public final class TmuGeneratedGameTests {
         var boat = generated(Items.OAK_BOAT, 1);
         use(test, player, boat);
         require(boat.isEmpty(), "Boat did not consume its stack on spawn");
-        test.assertEntityPresent(EntityType.BOAT);
+        test.assertEntityPresent(net.minecraft.world.entity.EntityTypes.OAK_BOAT);
 
         test.setBlock(POS, Blocks.AIR);
         use(test, player, marked(new ItemStack(Items.LAVA_BUCKET)));
@@ -286,33 +272,32 @@ public final class TmuGeneratedGameTests {
         var cart = generated(Items.MINECART, 1);
         interact(test, player, POS, Direction.UP, cart);
         require(cart.isEmpty(), "Minecart did not consume its stack on spawn");
-        test.assertEntityPresent(EntityType.MINECART);
+        test.assertEntityPresent(net.minecraft.world.entity.EntityTypes.MINECART);
         test.succeed();
     }
 
-    @GameTest(template = "empty")
     public static void generatedPearlAndMarkedPotionCanBeUsed(GameTestHelper test) {
         var player = player(test);
         var pearl = generated(Items.ENDER_PEARL, 1);
         use(test, player, pearl);
         require(pearl.isEmpty(), "Ender pearl did not consume exactly one item");
-        test.assertEntityPresent(EntityType.ENDER_PEARL);
+        test.assertEntityPresent(net.minecraft.world.entity.EntityTypes.ENDER_PEARL);
 
         // Potion variants keep their vanilla effect NBT and are not priced by this test.
-        var potion = marked(PotionUtils.setPotion(new ItemStack(Items.POTION), Potions.SWIFTNESS));
+        var potion = marked(PotionContents.createItemStack(Items.POTION, Potions.SWIFTNESS));
         use(test, player, potion);
-        require(player.isUsingItem() && PotionUtils.getPotion(potion) == Potions.SWIFTNESS,
+        require(player.isUsingItem() && potion.get(DataComponents.POTION_CONTENTS).is(Potions.SWIFTNESS),
                 "Marked potion did not start drinking or lost its variant");
         var bottle = potion.finishUsingItem(test.getLevel(), player);
-        require(bottle.is(Items.GLASS_BOTTLE) && potion.isEmpty() && player.hasEffect(MobEffects.MOVEMENT_SPEED),
+        require(bottle.is(Items.GLASS_BOTTLE) && potion.isEmpty() && player.hasEffect(MobEffects.SPEED),
                 "Marked potion did not produce its normal effect and bottle");
         test.succeed();
     }
 
-    @GameTest(template = "empty")
     public static void generatedChestReturnRetainsPenaltyAfterSerialization(GameTestHelper test) {
         var stack = generated(Items.CHEST, 2);
-        var stored = ItemStack.of(stack.save(new CompoundTag()));
+        var ops = test.getLevel().registryAccess().createSerializationContext(NbtOps.INSTANCE);
+        var stored = ItemStack.CODEC.parse(ops, ItemStack.CODEC.encodeStart(ops, stack).getOrThrow()).getOrThrow();
         var copy = stored.split(1);
         var account = new TmuAccount(() -> {});
         var key = ForgeRegistries.ITEMS.getKey(Items.CHEST);
@@ -328,14 +313,14 @@ public final class TmuGeneratedGameTests {
         test.succeed();
     }
 
-    private static void use(GameTestHelper test, FakePlayer player, ItemStack stack) {
+    private static void use(GameTestHelper test, ServerPlayer player, ItemStack stack) {
         player.setItemInHand(HAND, stack);
         require(player.gameMode.useItem(player, test.getLevel(), stack, HAND).consumesAction(),
                 "Server right-click failed for " + stack.getItem());
     }
 
     private static ItemStack marked(ItemStack stack) {
-        stack.getOrCreateTag().putBoolean(Prices.GENERATED, true);
+        Prices.markGenerated(stack);
         return stack;
     }
 
@@ -352,21 +337,20 @@ public final class TmuGeneratedGameTests {
         return stack;
     }
 
-    private static FakePlayer player(GameTestHelper test) {
-        var player = new FakePlayer(test.getLevel(), new GameProfile(UUID.randomUUID(), "TmuTest"));
-        player.gameMode.changeGameModeForPlayer(GameType.SURVIVAL);
+    private static ServerPlayer player(GameTestHelper test) {
+        var player = test.makeMockServerPlayer(false);
         var pos = test.absolutePos(POS.north());
         player.setPos(pos.getX() + .5, pos.getY(), pos.getZ() + .5);
         player.setYRot(0);
         return player;
     }
 
-    private static void place(GameTestHelper test, FakePlayer player, BlockPos pos, ItemStack item) {
+    private static void place(GameTestHelper test, ServerPlayer player, BlockPos pos, ItemStack item) {
         test.setBlock(pos.below(), Blocks.STONE);
         interact(test, player, pos.below(), Direction.UP, item);
     }
 
-    private static void interact(GameTestHelper test, FakePlayer player, BlockPos pos, Direction face, ItemStack stack) {
+    private static void interact(GameTestHelper test, ServerPlayer player, BlockPos pos, Direction face, ItemStack stack) {
         player.setItemInHand(HAND, stack);
         var clicked = test.absolutePos(pos);
         var hit = new BlockHitResult(Vec3.atCenterOf(clicked), face, clicked, false);
@@ -375,6 +359,6 @@ public final class TmuGeneratedGameTests {
     }
 
     private static void require(boolean result, String message) {
-        if (!result) throw new GameTestAssertException(message);
+        if (!result) throw new GameTestAssertException(net.minecraft.network.chat.Component.literal(message), 0);
     }
 }

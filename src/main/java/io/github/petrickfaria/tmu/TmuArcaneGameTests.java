@@ -5,21 +5,24 @@ import java.io.IOException;
 import java.util.UUID;
 import java.util.function.Consumer;
 import javax.imageio.ImageIO;
-import com.mojang.authlib.GameProfile;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.level.storage.TagValueOutput;
+import net.minecraft.world.entity.EntitySpawnRequest;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.network.chat.Component;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.animal.IronGolem;
+import net.minecraft.world.entity.animal.golem.IronGolem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.DirectionalPlaceContext;
@@ -28,22 +31,15 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.PlayLevelSoundEvent;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.gametest.GameTestHolder;
-import net.minecraftforge.gametest.PrefixGameTestTemplate;
 
-@GameTestHolder(Tmu.ID)
-@PrefixGameTestTemplate(false)
 public final class TmuArcaneGameTests {
     private static final BlockPos TERMINAL = new BlockPos(8, 1, 8);
     private static final long COST = 1_000_000L * Prices.UNITS_PER_TMU;
 
     private TmuArcaneGameTests() {}
 
-    @GameTest(template = "arcane_arena")
     public static void arcaneTexturesCoverEveryModelFace(GameTestHelper test) throws IOException {
         var body = readTexture("body");
         var runes = readTexture("runes");
@@ -89,7 +85,6 @@ public final class TmuArcaneGameTests {
         return true;
     }
 
-    @GameTest(template = "arcane_arena")
     public static void exactGolemChargeAndCommittedState(GameTestHelper test) {
         var terminal = terminal(test, TERMINAL);
         var level = test.getLevel();
@@ -118,61 +113,64 @@ public final class TmuArcaneGameTests {
         check(arcane.getMaxHealth() == 500 && arcane.getHealth() == 500
                 && arcane.getCustomName().equals(Component.literal("Guardião"))
                 && arcane.getYRot() == 37 && arcane.getXRot() == 13 && arcane.position().equals(originalPos)
-                && arcane.getPersistentData().getUUID(ArcaneGolem.CREATOR).equals(owner),
+                && arcane.getPersistentData().read(ArcaneGolem.CREATOR, UUIDUtil.CODEC).orElse(null).equals(owner),
                 "Transformation lost health, owner, name, position or orientation");
-        var tag = new CompoundTag();
+        var tag = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
         check(arcane.save(tag), "Arcane golem was excluded from saves");
-        var reloaded = EntityType.loadEntityRecursive(tag, level, entity -> entity);
+        var reloaded = EntityType.loadEntityRecursive(tag.buildResult(), level, new EntitySpawnRequest(EntitySpawnReason.LOAD, false), entity -> entity);
         check(reloaded instanceof ArcaneGolem saved && saved.getMaxHealth() == 500
-                && saved.getPersistentData().getUUID(ArcaneGolem.CREATOR).equals(owner),
+                && saved.getPersistentData().read(ArcaneGolem.CREATOR, UUIDUtil.CODEC).orElse(null).equals(owner),
                 "Arcane golem or ownership did not survive entity save");
 
-        var target = EntityType.ZOMBIE.create(level);
-        target.getAttribute(Attributes.MAX_HEALTH).setBaseValue(200);
-        target.getAttribute(Attributes.ARMOR).setBaseValue(0);
-        target.setHealth(200);
-        var vanilla = EntityType.IRON_GOLEM.create(level);
+        var vanilla = net.minecraft.world.entity.EntityTypes.IRON_GOLEM.create(level, EntitySpawnReason.COMMAND);
         check(vanilla.getMaxHealth() == 100 && arcane.getAttributeValue(Attributes.ATTACK_DAMAGE)
                 == vanilla.getAttributeValue(Attributes.ATTACK_DAMAGE), "Vanilla or the underlying attack attribute changed");
         for (long seed : new long[]{7, 23, 131}) {
             vanilla.getRandom().setSeed(seed);
             arcane.getRandom().setSeed(seed);
-            target.invulnerableTime = 0;
-            target.setHealth(200);
-            check(vanilla.doHurtTarget(target), "Vanilla melee attack failed");
-            float damage = 200 - target.getHealth();
-            target.invulnerableTime = 0;
-            target.setHealth(200);
-            check(arcane.doHurtTarget(target) && 200 - target.getHealth() == damage * 2
+            var vanillaTarget = damageTestTarget(level);
+            var arcaneTarget = damageTestTarget(level);
+            check(vanilla.doHurtTarget(level, vanillaTarget), "Vanilla melee attack failed");
+            float damage = 200 - vanillaTarget.getHealth();
+            boolean hit = arcane.doHurtTarget(level, arcaneTarget);
+            float arcaneDamage = 200 - arcaneTarget.getHealth();
+            check(hit && arcaneDamage == damage * 2
                     && arcane.getAttackAnimationTick() == vanilla.getAttackAnimationTick(),
-                    "Arcane damage or attack animation diverged from the vanilla roll");
+                    "Vanilla damage: " + damage + "; Arcane damage: " + arcaneDamage
+                            + "; animation ticks: " + vanilla.getAttackAnimationTick() + "/" + arcane.getAttackAnimationTick());
         }
         test.succeed();
     }
 
-    @GameTest(template = "arcane_arena")
+    private static net.minecraft.world.entity.monster.zombie.Zombie damageTestTarget(net.minecraft.server.level.ServerLevel level) {
+        var target = net.minecraft.world.entity.EntityTypes.ZOMBIE.create(level, EntitySpawnReason.COMMAND);
+        target.getAttribute(Attributes.MAX_HEALTH).setBaseValue(200);
+        target.getAttribute(Attributes.ARMOR).setBaseValue(0);
+        target.setHealth(200);
+        return target;
+    }
+
     public static void woundedLegacyArcaneKeepsItsHealthPercentage(GameTestHelper test) {
         var level = test.getLevel();
-        var legacy = Tmu.ARCANE_GOLEM.get().create(level);
+        var legacy = Tmu.ARCANE_GOLEM.get().create(level, EntitySpawnReason.COMMAND);
         legacy.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000);
         legacy.setHealth(370);
         var owner = UUID.randomUUID();
-        legacy.getPersistentData().putUUID(ArcaneGolem.CREATOR, owner);
-        var oldSave = new CompoundTag();
+        legacy.getPersistentData().store(ArcaneGolem.CREATOR, UUIDUtil.CODEC, owner);
+        var oldSave = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
         check(legacy.save(oldSave), "Could not save the 1.7.0 Arcane Golem fixture");
-        var migrated = (ArcaneGolem) EntityType.loadEntityRecursive(oldSave, level, entity -> entity);
+        var migrated = (ArcaneGolem) EntityType.loadEntityRecursive(oldSave.buildResult(), level, new EntitySpawnRequest(EntitySpawnReason.LOAD, false), entity -> entity);
         check(migrated.getMaxHealth() == 500 && migrated.getHealth() == 185 && !migrated.isNoAi()
-                && migrated.getPersistentData().getUUID(ArcaneGolem.CREATOR).equals(owner),
+                && migrated.getPersistentData().read(ArcaneGolem.CREATOR, UUIDUtil.CODEC).orElse(null).equals(owner),
                 "The migration did not preserve health percentage, AI or creator");
-        var newSave = new CompoundTag();
+        var newSave = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
         check(migrated.save(newSave), "Could not save the migrated golem");
-        var reloaded = (ArcaneGolem) EntityType.loadEntityRecursive(newSave, level, entity -> entity);
+        var reloaded = (ArcaneGolem) EntityType.loadEntityRecursive(newSave.buildResult(), level, new EntitySpawnRequest(EntitySpawnReason.LOAD, false), entity -> entity);
         check(reloaded.getMaxHealth() == 500 && reloaded.getHealth() == 185,
                 "Loading the migrated entity applied the conversion again");
         test.succeed();
     }
 
-    @GameTest(template = "arcane_arena")
     public static void radiusUsesThePhysicalCenter(GameTestHelper test) {
         var terminal = terminal(test, TERMINAL);
         var center = Vec3.atCenterOf(terminal);
@@ -193,7 +191,6 @@ public final class TmuArcaneGameTests {
         test.succeed();
     }
 
-    @GameTest(template = "arcane_arena")
     public static void magicalStrikePlaysOnceAndLeavesTheWorldIntact(GameTestHelper test) {
         var level = test.getLevel();
         var terminal = terminal(test, TERMINAL);
@@ -202,21 +199,21 @@ public final class TmuArcaneGameTests {
         var source = taggedGolem(test, Vec3.atCenterOf(terminal).add(0, 0, -3), owner);
         var impact = source.position().add(0, 1.55, 0);
         var wool = TERMINAL.north(3).below();
-        test.setBlock(wool, Blocks.WHITE_WOOL);
-        var cow = EntityType.COW.create(level);
-        cow.moveTo(impact.x + 1, impact.y, impact.z);
+        test.setBlock(wool, Blocks.WOOL.pick(DyeColor.WHITE));
+        var cow = net.minecraft.world.entity.EntityTypes.COW.create(level, EntitySpawnReason.COMMAND);
+        cow.snapTo(impact.x + 1, impact.y, impact.z);
         cow.setNoAi(true);
         check(level.addFreshEntity(cow), "Could not place the bystander");
         var sound = new ThunderHook(test, impact);
-        MinecraftForge.EVENT_BUS.register(sound);
+        var soundListener = PlayLevelSoundEvent.AtPosition.BUS.addListener(sound::sound);
         try {
             ArcaneTransformation.convertNearby(level, terminal);
             ArcaneTransformation.convertNearby(level, terminal);
         } finally {
-            MinecraftForge.EVENT_BUS.unregister(sound);
+            PlayLevelSoundEvent.AtPosition.BUS.removeListener(soundListener);
         }
         check(sound.calls == 1 && source.isRemoved(), "Transformation did not play exactly one vanilla thunder sound");
-        var packet = new Packets.ArcaneStrike(level.dimension().location(), impact, 42);
+        var packet = new Packets.ArcaneStrike(level.dimension().identifier(), 123, impact, 42);
         var buffer = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
         try {
             packet.write(buffer);
@@ -227,14 +224,13 @@ public final class TmuArcaneGameTests {
         }
         test.runAfterDelay(12, () -> {
             check(cow.getHealth() == cow.getMaxHealth() && !cow.isOnFire()
-                    && level.getBlockState(test.absolutePos(wool)).is(Blocks.WHITE_WOOL)
+                    && level.getBlockState(test.absolutePos(wool)).is(Blocks.WOOL.pick(DyeColor.WHITE))
                     && level.getEntitiesOfClass(LightningBolt.class, scan(terminal)).isEmpty(),
                     "The cosmetic strike damaged a bystander or modified the test terrain");
             test.succeed();
         });
     }
 
-    @GameTest(template = "arcane_arena")
     public static void nearbyBalancesAreIsolatedAndSpendPerGolem(GameTestHelper test) {
         var level = test.getLevel();
         var terminal = terminal(test, TERMINAL);
@@ -264,7 +260,6 @@ public final class TmuArcaneGameTests {
         test.succeed();
     }
 
-    @GameTest(template = "arcane_arena")
     public static void failedAndReentrantInsertionCannotDoubleSpend(GameTestHelper test) {
         var level = test.getLevel();
         var terminal = terminal(test, TERMINAL);
@@ -274,33 +269,32 @@ public final class TmuArcaneGameTests {
         setBalance(wallet, COST);
         var left = taggedGolem(test, Vec3.atCenterOf(terminal).add(-1, 0, -3), owner);
         var right = taggedGolem(test, Vec3.atCenterOf(terminal).add(1, 0, -3), owner);
-        var rejection = new SpawnHook(owner, event -> event.setCanceled(true));
-        MinecraftForge.EVENT_BUS.register(rejection);
+        var rejection = EntityJoinLevelEvent.BUS.addListener(event -> event.getEntity() instanceof ArcaneGolem golem
+                && owner.equals(golem.getPersistentData().read(ArcaneGolem.CREATOR, UUIDUtil.CODEC).orElse(null)));
         try {
             ArcaneTransformation.convertNearby(level, terminal);
         } finally {
-            MinecraftForge.EVENT_BUS.unregister(rejection);
+            EntityJoinLevelEvent.BUS.removeListener(rejection);
         }
         check(wallet.balance() == COST && left.isAlive() && right.isAlive() && arcaneCount(test, terminal) == 0,
                 "A cancelled spawn consumed TMU or the original iron golem");
 
         var nested = new SpawnHook(owner, event -> ArcaneTransformation.convertNearby(level, otherTerminal));
-        MinecraftForge.EVENT_BUS.register(nested);
+        var nestedListener = EntityJoinLevelEvent.BUS.addListener(nested::joined);
         try {
             ArcaneTransformation.convertNearby(level, terminal);
         } finally {
-            MinecraftForge.EVENT_BUS.unregister(nested);
+            EntityJoinLevelEvent.BUS.removeListener(nestedListener);
         }
         check(nested.calls == 1 && wallet.balance() == 0 && left.isAlive() != right.isAlive()
                 && arcaneCount(test, terminal) == 1, "A second terminal spent money already reserved by the first");
         test.succeed();
     }
 
-    @GameTest(template = "arcane_arena")
     public static void onlyManualPumpkinPlacementIdentifiesTheCreator(GameTestHelper test) {
         var level = test.getLevel();
         var terminal = terminal(test, TERMINAL);
-        var owner = new ServerPlayer(level.getServer(), level, new GameProfile(UUID.randomUUID(), "GolemBuilder"), null);
+        var owner = test.makeMockServerPlayer(false);
         var feet = new BlockPos(6, 1, 4);
         var head = frame(test, feet);
         owner.setPos(head.getX(), head.getY() - 1, head.getZ() - 2);
@@ -311,18 +305,18 @@ public final class TmuArcaneGameTests {
         check(pumpkin.useOn(new UseOnContext(owner, InteractionHand.MAIN_HAND, hit)).consumesAction(),
                 "The real player BlockItem placement failed");
         var source = level.getEntitiesOfClass(IronGolem.class, new AABB(test.absolutePos(feet))).stream()
-                .findFirst().orElseThrow(() -> new GameTestAssertException("Vanilla did not spawn the handmade golem"));
-        check(source.getPersistentData().getUUID(ArcaneGolem.CREATOR).equals(owner.getUUID()),
+                .findFirst().orElseThrow(() -> new GameTestAssertException(net.minecraft.network.chat.Component.literal("Vanilla did not spawn the handmade golem"), 0));
+        check(source.getPersistentData().read(ArcaneGolem.CREATOR, UUIDUtil.CODEC).orElse(null).equals(owner.getUUID()),
                 "Accepted vanilla manual placement did not identify its exact creator");
 
         var automaticFeet = new BlockPos(10, 1, 4);
         var automaticHead = frame(test, automaticFeet);
         var dispenserStack = new ItemStack(Items.CARVED_PUMPKIN);
-        check(dispenserStack.useOn(new DirectionalPlaceContext(level, automaticHead, Direction.NORTH,
+        check(dispenserStack.getItem().useOn(new DirectionalPlaceContext(level, automaticHead, Direction.NORTH,
                 dispenserStack, Direction.UP)).consumesAction(), "Automatic pumpkin placement failed");
         var automated = level.getEntitiesOfClass(IronGolem.class, new AABB(test.absolutePos(automaticFeet))).stream()
-                .findFirst().orElseThrow(() -> new GameTestAssertException("Vanilla did not spawn the automated golem"));
-        check(automated.isPlayerCreated() && !automated.getPersistentData().hasUUID(ArcaneGolem.CREATOR),
+                .findFirst().orElseThrow(() -> new GameTestAssertException(net.minecraft.network.chat.Component.literal("Vanilla did not spawn the automated golem"), 0));
+        check(automated.isPlayerCreated() && !automated.getPersistentData().read(ArcaneGolem.CREATOR, UUIDUtil.CODEC).isPresent(),
                 "A dispenser-style placement was attributed to the nearby player");
 
         var wallet = account(test, owner.getUUID());
@@ -341,9 +335,9 @@ public final class TmuArcaneGameTests {
             this.action = action;
         }
 
-        @SubscribeEvent public void joined(EntityJoinLevelEvent event) {
+        public void joined(EntityJoinLevelEvent event) {
             if (event.getEntity() instanceof ArcaneGolem golem
-                    && owner.equals(golem.getPersistentData().getUUID(ArcaneGolem.CREATOR))) {
+                    && owner.equals(golem.getPersistentData().read(ArcaneGolem.CREATOR, UUIDUtil.CODEC).orElse(null))) {
                 calls++;
                 action.accept(event);
             }
@@ -374,12 +368,12 @@ public final class TmuArcaneGameTests {
     }
 
     private static IronGolem taggedGolem(GameTestHelper test, Vec3 center, UUID owner) {
-        var golem = EntityType.IRON_GOLEM.create(test.getLevel());
-        golem.moveTo(center.x, center.y - golem.getBbHeight() / 2.0, center.z);
+        var golem = net.minecraft.world.entity.EntityTypes.IRON_GOLEM.create(test.getLevel(), EntitySpawnReason.COMMAND);
+        golem.snapTo(center.x, center.y - golem.getBbHeight() / 2.0, center.z);
         golem.setNoAi(true);
         if (owner != null) {
             golem.setPlayerCreated(true);
-            golem.getPersistentData().putUUID(ArcaneGolem.CREATOR, owner);
+            golem.getPersistentData().store(ArcaneGolem.CREATOR, UUIDUtil.CODEC, owner);
         }
         check(test.getLevel().addFreshEntity(golem), "Could not spawn a test iron golem");
         return golem;
@@ -395,8 +389,8 @@ public final class TmuArcaneGameTests {
             this.impact = impact;
         }
 
-        @SubscribeEvent public void sound(PlayLevelSoundEvent.AtPosition event) {
-            if (event.getLevel() == test.getLevel() && event.getSound() == SoundEvents.LIGHTNING_BOLT_THUNDER
+        public void sound(PlayLevelSoundEvent.AtPosition event) {
+            if (event.getLevel() == test.getLevel() && event.getSound().value() == SoundEvents.LIGHTNING_BOLT_THUNDER
                     && event.getPosition().equals(impact)) calls++;
         }
     }
@@ -408,6 +402,6 @@ public final class TmuArcaneGameTests {
     }
 
     private static void check(boolean valid, String message) {
-        if (!valid) throw new GameTestAssertException(message);
+        if (!valid) throw new GameTestAssertException(net.minecraft.network.chat.Component.literal(message), 0);
     }
 }

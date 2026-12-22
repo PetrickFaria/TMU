@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "tmu:whole_balance_survives_split_stacks_and_reload",
+  "environment": "minecraft:default",
+  "structure": "tmu:empty",
+  "max_ticks": 100
+}

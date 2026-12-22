@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "tmu:marked_buckets_and_vehicles_use_vanilla_actions",
+  "environment": "minecraft:default",
+  "structure": "tmu:empty",
+  "max_ticks": 100
+}

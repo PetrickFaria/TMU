@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "tmu:economy_audit",
+  "environment": "minecraft:default",
+  "structure": "tmu:empty",
+  "max_ticks": 100
+}

@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "tmu:registration_and_shape",
+  "environment": "minecraft:default",
+  "structure": "tmu:empty",
+  "max_ticks": 100
+}

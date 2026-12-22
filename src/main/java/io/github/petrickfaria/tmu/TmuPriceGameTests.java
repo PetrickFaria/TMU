@@ -1,61 +1,56 @@
 package io.github.petrickfaria.tmu;
 
-import com.mojang.authlib.GameProfile;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.UUID;
 import net.minecraft.commands.CommandSource;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraftforge.common.util.FakePlayer;
-import net.minecraftforge.gametest.GameTestHolder;
-import net.minecraftforge.gametest.PrefixGameTestTemplate;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.permissions.LevelBasedPermissionSet;
+import net.minecraft.server.permissions.PermissionSet;
 import net.minecraftforge.registries.ForgeRegistries;
 
-@GameTestHolder(Tmu.ID)
-@PrefixGameTestTemplate(false)
 public final class TmuPriceGameTests {
     private static final Locale PORTUGUESE = Locale.forLanguageTag("pt-BR");
 
     private TmuPriceGameTests() {}
 
-    @GameTest(template = "empty")
     public static void administrativePricesAndLiveTrading(GameTestHelper test) throws CommandSyntaxException {
         var level = test.getLevel();
         var server = level.getServer();
         var data = TmuPriceData.get(server);
-        var before = data.save(new CompoundTag()).getCompound("Prices");
+        var before = data.save(new CompoundTag()).getCompoundOrEmpty("Prices");
         var diamond = ForgeRegistries.ITEMS.getKey(Items.DIAMOND);
-        var bundle = ForgeRegistries.ITEMS.getKey(Items.BUNDLE);
+        var unpricedItem = ForgeRegistries.ITEMS.getKey(Items.PETRIFIED_OAK_SLAB);
         var fragment = Tmu.id("fragmentite");
         BlockPos machinePos = new BlockPos(1, 1, 1);
         test.setBlock(machinePos, Tmu.TRANSMUTER.get());
         var machine = (TmuEntity) level.getBlockEntity(test.absolutePos(machinePos));
         var pos = machine.getBlockPos();
-        var admin = new FakePlayer(level, new GameProfile(UUID.randomUUID(), "PriceAdmin"));
-        var buyer = new FakePlayer(level, new GameProfile(UUID.randomUUID(), "PriceBuyer"));
+        var admin = test.makeMockServerPlayer(false);
+        var buyer = test.makeMockServerPlayer(false);
         buyer.setPos(pos.getX() + .5, pos.getY(), pos.getZ() + .5);
         var adminFeedback = new Feedback();
         var buyerFeedback = new Feedback();
-        var operator = admin.createCommandSourceStack().withSource(adminFeedback).withPermission(2);
-        var regular = buyer.createCommandSourceStack().withSource(buyerFeedback).withMaximumPermission(0);
-        var commands = server.getCommands().getDispatcher();
+        var operator = admin.createCommandSourceStack().withSource(adminFeedback).withPermission(LevelBasedPermissionSet.GAMEMASTER);
+        var regular = buyer.createCommandSourceStack().withSource(buyerFeedback).withMaximumPermission(PermissionSet.NO_PERMISSIONS);
+        var commands = new CommandDispatcher<CommandSourceStack>();
+        TmuPriceCommands.register(commands);
 
         long originalDiamond = Prices.price(diamond);
-        check(originalDiamond > 0 && Prices.price(bundle) == 0 && Prices.price(fragment) == 800, "Wrong price test baseline");
+        check(originalDiamond > 0 && Prices.price(unpricedItem) == 0 && Prices.price(fragment) == 800, "Wrong price test baseline");
         admin.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.IRON_INGOT));
         reject(commands, operator, "tmu set 50", "commands.tmu.empty_hand");
         reject(commands, operator, "tmu reset", "commands.tmu.empty_hand");
@@ -63,7 +58,7 @@ public final class TmuPriceGameTests {
 
         try {
             var stack = new ItemStack(Items.DIAMOND, 64);
-            stack.setHoverName(Component.literal("Custom name"));
+            stack.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, Component.literal("Custom name"));
             var originalStack = stack.copy();
             admin.setItemInHand(InteractionHand.MAIN_HAND, stack);
             buyer.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND));
@@ -106,19 +101,19 @@ public final class TmuPriceGameTests {
                     && account.deposit(generated) && account.balance() == 13_975 * 16L + 2 * 1025 * 12L,
                     "Generated items were not credited at 75% of the new price");
 
-            admin.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.BUNDLE));
+            admin.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.PETRIFIED_OAK_SLAB));
             expect(commands, operator, "tmu set 256", 1, "commands.tmu.set", adminFeedback);
-            check(Prices.price(bundle) == 255 * 16L && Prices.unlockPrice(bundle) == 255 * 16L
+            check(Prices.price(unpricedItem) == 255 * 16L && Prices.unlockPrice(unpricedItem) == 255 * 16L
                     && arg(adminFeedback.last, 1).equals("255"), "Unpriced item or rounding down failed");
             var reloaded = TmuPriceData.load(data.save(new CompoundTag()));
             Prices.applyAdministrativePrices(reloaded);
-            check(Prices.price(bundle) == 255 * 16L && Prices.price(diamond) == 1025 * 16L,
+            check(Prices.price(unpricedItem) == 255 * 16L && Prices.price(diamond) == 1025 * 16L,
                     "Prices failed their SavedData round-trip");
             Prices.load(server);
-            check(Prices.price(bundle) == 255 * 16L && Prices.price(diamond) == 1025 * 16L,
+            check(Prices.price(unpricedItem) == 255 * 16L && Prices.price(diamond) == 1025 * 16L,
                     "Rebuilding the reference table erased a custom price");
             expect(commands, operator, "tmu reset", 1, "commands.tmu.reset_unpriced", adminFeedback);
-            check(Prices.price(bundle) == 0 && Prices.unlockPrice(bundle) == 0, "Reset invented a price for the bundle");
+            check(Prices.price(unpricedItem) == 0 && Prices.unlockPrice(unpricedItem) == 0, "Reset invented a price for the unpriced item");
 
             admin.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Tmu.FRAGMENTITE.get()));
             expect(commands, operator, "tmu set 500", 1, "commands.tmu.set", adminFeedback);
@@ -135,8 +130,8 @@ public final class TmuPriceGameTests {
             check(Prices.price(diamond) == originalDiamond && account.isUnlocked(diamond) && account.isFavorite(diamond),
                     "Reset lost the previous default, discovery or favorite");
         } finally {
-            for (var id : List.of(diamond, bundle, fragment)) {
-                if (before.contains(id.toString())) data.set(id, before.getLong(id.toString()));
+            for (var id : List.of(diamond, unpricedItem, fragment)) {
+                if (before.contains(id.toString())) data.set(id, before.getLongOr(id.toString(), 0));
                 else data.remove(id);
             }
             Prices.applyAdministrativePrices(data);
@@ -144,7 +139,6 @@ public final class TmuPriceGameTests {
         test.succeed();
     }
 
-    @GameTest(template = "empty")
     public static void exactStackTooltips(GameTestHelper test) {
         var original = Component.literal("Vanilla tooltip");
         var lines = new ArrayList<Component>();
@@ -162,7 +156,7 @@ public final class TmuPriceGameTests {
         }
 
         stack.setCount(10);
-        stack.getOrCreateTag().putBoolean(Prices.GENERATED, true);
+        Prices.markGenerated(stack);
         lines.clear();
         PriceTooltip.append(lines, stack, price, PORTUGUESE);
         verifyAmount(lines.get(2), "tooltip.tmu.return", "191");
@@ -170,20 +164,20 @@ public final class TmuPriceGameTests {
 
         lines.clear();
         stack.setCount(64);
-        stack.removeTagKey(Prices.GENERATED);
+        stack.remove(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
         PriceTooltip.append(lines, stack, 576_460_752_303_423_485L * 16L, PORTUGUESE);
         verifyAmount(lines.get(1), "tooltip.tmu.total", "36.893.488.147.419.103.040");
         check(key(lines.get(2)).equals("tooltip.tmu.unavailable"), "Oversized stack appeared redeemable");
         test.succeed();
     }
 
-    private static boolean request(TmuMenu menu, FakePlayer buyer, long seq, Packets.Action action, ResourceLocation id, long price) {
+    private static boolean request(TmuMenu menu, ServerPlayer buyer, long seq, Packets.Action action, Identifier id, long price) {
         return menu.handle(new Packets.Request(menu.containerId, menu.session(), seq, action, id, 0, price), buyer);
     }
 
-    private static Packets.Entry entry(TmuMenu menu, ResourceLocation id) {
+    private static Packets.Entry entry(TmuMenu menu, Identifier id) {
         return menu.catalogEntries().stream().filter(item -> item.id().equals(id)).findFirst()
-                .orElseThrow(() -> new GameTestAssertException("Catalog missing " + id));
+                .orElseThrow(() -> new GameTestAssertException(net.minecraft.network.chat.Component.literal("Catalog missing " + id), 0));
     }
 
     private static void expect(CommandDispatcher<CommandSourceStack> commands, CommandSourceStack source,
@@ -201,7 +195,7 @@ public final class TmuPriceGameTests {
             if (translation == null || exception.getRawMessage() instanceof Component component
                     && key(component).equals(translation)) return;
         }
-        throw new GameTestAssertException("Command was not rejected as expected: " + command);
+        throw new GameTestAssertException(net.minecraft.network.chat.Component.literal("Command was not rejected as expected: " + command), 0);
     }
 
     private static void verifyAmount(Component line, String translation, String amount) {
@@ -230,6 +224,6 @@ public final class TmuPriceGameTests {
     }
 
     private static void check(boolean condition, String message) {
-        if (!condition) throw new GameTestAssertException(message);
+        if (!condition) throw new GameTestAssertException(net.minecraft.network.chat.Component.literal(message), 0);
     }
 }

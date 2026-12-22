@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "tmu:administrative_prices_and_live_trading",
+  "environment": "minecraft:default",
+  "structure": "tmu:empty",
+  "max_ticks": 100
+}

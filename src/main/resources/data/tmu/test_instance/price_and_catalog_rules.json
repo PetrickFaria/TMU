@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "tmu:price_and_catalog_rules",
+  "environment": "minecraft:default",
+  "structure": "tmu:empty",
+  "max_ticks": 100
+}

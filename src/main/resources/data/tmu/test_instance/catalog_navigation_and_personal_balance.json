@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "tmu:catalog_navigation_and_personal_balance",
+  "environment": "minecraft:default",
+  "structure": "tmu:empty",
+  "max_ticks": 100
+}

@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "tmu:locked_catalog_search_and_sort",
+  "environment": "minecraft:default",
+  "structure": "tmu:empty",
+  "max_ticks": 100
+}

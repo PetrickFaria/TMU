@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "tmu:wounded_legacy_arcane_keeps_its_health_percentage",
+  "environment": "minecraft:default",
+  "structure": "tmu:arcane_arena",
+  "max_ticks": 100
+}

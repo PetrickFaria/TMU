@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "tmu:deposit_discovery_and_selection",
+  "environment": "minecraft:default",
+  "structure": "tmu:empty",
+  "max_ticks": 100
+}

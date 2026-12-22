@@ -4,28 +4,22 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraftforge.gametest.GameTestHolder;
-import net.minecraftforge.gametest.PrefixGameTestTemplate;
 
-@GameTestHolder(Tmu.ID)
-@PrefixGameTestTemplate(false)
 public final class TmuBalanceGameTests {
-    private static final ResourceLocation STAIRS = new ResourceLocation("minecraft", "acacia_stairs");
-    private static final ResourceLocation SLAB = new ResourceLocation("minecraft", "cobblestone_slab");
+    private static final Identifier STAIRS = Identifier.fromNamespaceAndPath("minecraft", "acacia_stairs");
+    private static final Identifier SLAB = Identifier.fromNamespaceAndPath("minecraft", "cobblestone_slab");
 
     private TmuBalanceGameTests() {}
 
-    @GameTest(template = "empty")
     public static void crystalBandsDoNotJumpAtThresholds(GameTestHelper test) {
         for (int band = 1; band <= 5; band++) {
             long cutoff = 200_000L * band;
@@ -49,7 +43,6 @@ public final class TmuBalanceGameTests {
         test.succeed();
     }
 
-    @GameTest(template = "empty")
     public static void wholeTmuReturns(GameTestHelper test) {
         int[][] cases = {{4, 3}, {10, 8}, {50, 38}, {105, 79}, {255, 191}, {1025, 769}, {4095, 3071}, {8190, 6143}};
         for (int[] pair : cases) {
@@ -61,13 +54,12 @@ public final class TmuBalanceGameTests {
         test.succeed();
     }
 
-    @GameTest(template = "empty")
     public static void wholeBalanceSurvivesSplitStacksAndReload(GameTestHelper test) {
         var pos = new BlockPos(1, 1, 1);
         var first = terminal(test, pos);
         var second = terminal(test, pos.east(2));
-        var player = test.makeMockPlayer();
-        var other = test.makeMockPlayer();
+        var player = test.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+        var other = test.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
         player.setPos(first.getBlockPos().getX() + .5, first.getBlockPos().getY(), first.getBlockPos().getZ() + .5);
         var account = first.openAccount(player);
         var main = (TmuMenu) first.createMenu(1, player.getInventory(), player);
@@ -82,10 +74,10 @@ public final class TmuBalanceGameTests {
         for (int i = 0; i < balances.length; i++) {
             if (i % 2 == 0) {
                 main.setCarried(stack.split(1));
-                main.clicked(0, 0, ClickType.PICKUP, player);
+                main.clicked(0, 0, ContainerInput.PICKUP, player);
             } else {
                 player.getInventory().setItem(9, stack.split(1));
-                alternate.clicked(TmuMenu.PLAYER_START, 0, ClickType.QUICK_MOVE, player);
+                alternate.clicked(TmuMenu.PLAYER_START, 0, ContainerInput.QUICK_MOVE, player);
             }
             check(account.wholeBalance() == balances[i], "Split returns diverged between two terminals");
         }
@@ -113,7 +105,6 @@ public final class TmuBalanceGameTests {
         test.succeed();
     }
 
-    @GameTest(template = "empty")
     public static void crystalMotionAndBalanceMessage(GameTestHelper test) {
         var motion = new CrystalMotion();
         var still = new CrystalMotion();
@@ -166,13 +157,13 @@ public final class TmuBalanceGameTests {
         return (TmuEntity) test.getLevel().getBlockEntity(test.absolutePos(pos));
     }
 
-    private static ItemStack marked(ResourceLocation id, int quantity) {
+    private static ItemStack marked(Identifier id, int quantity) {
         var stack = TmuAccount.generatedStack(id);
         stack.setCount(quantity);
         return stack;
     }
 
     private static void check(boolean valid, String message) {
-        if (!valid) throw new GameTestAssertException(message);
+        if (!valid) throw new GameTestAssertException(net.minecraft.network.chat.Component.literal(message), 0);
     }
 }

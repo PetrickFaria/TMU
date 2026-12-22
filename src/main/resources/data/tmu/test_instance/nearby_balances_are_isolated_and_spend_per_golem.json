@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "tmu:nearby_balances_are_isolated_and_spend_per_golem",
+  "environment": "minecraft:default",
+  "structure": "tmu:arcane_arena",
+  "max_ticks": 100
+}

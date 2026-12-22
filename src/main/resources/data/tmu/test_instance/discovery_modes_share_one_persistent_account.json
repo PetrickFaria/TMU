@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "tmu:discovery_modes_share_one_persistent_account",
+  "environment": "minecraft:default",
+  "structure": "tmu:empty",
+  "max_ticks": 100
+}

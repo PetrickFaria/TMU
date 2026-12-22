@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "tmu:whole_tmu_returns",
+  "environment": "minecraft:default",
+  "structure": "tmu:empty",
+  "max_ticks": 100
+}

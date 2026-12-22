@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "tmu:tooltip_and_custom_prices",
+  "environment": "minecraft:default",
+  "structure": "tmu:empty",
+  "max_ticks": 100
+}

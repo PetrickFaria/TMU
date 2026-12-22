@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "tmu:generated_chest_opens_and_connects",
+  "environment": "minecraft:default",
+  "structure": "tmu:empty",
+  "max_ticks": 100
+}

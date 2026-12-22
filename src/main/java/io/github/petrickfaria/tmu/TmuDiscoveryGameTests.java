@@ -5,29 +5,23 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import net.minecraft.core.BlockPos;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraftforge.gametest.GameTestHolder;
-import net.minecraftforge.gametest.PrefixGameTestTemplate;
 
-@GameTestHolder(Tmu.ID)
-@PrefixGameTestTemplate(false)
 public final class TmuDiscoveryGameTests {
     private static final BlockPos POS = new BlockPos(1, 1, 1);
-    private static final ResourceLocation DIRT = ResourceLocation.tryParse("minecraft:dirt");
-    private static final ResourceLocation DIAMOND = ResourceLocation.tryParse("minecraft:diamond");
-    private static final ResourceLocation FRAG = Tmu.id("fragmentite");
+    private static final Identifier DIRT = Identifier.tryParse("minecraft:dirt");
+    private static final Identifier DIAMOND = Identifier.tryParse("minecraft:diamond");
+    private static final Identifier FRAG = Tmu.id("fragmentite");
 
     private TmuDiscoveryGameTests() {}
 
-    @GameTest(template = "empty")
     public static void paidDepositsKeepItemsLocked(GameTestHelper test) {
         var entity = terminal(test, POS);
         var player = player(test, entity);
@@ -37,7 +31,7 @@ public final class TmuDiscoveryGameTests {
                 && send(menu, player, 2, Packets.Action.SET_DISCOVERY_MODE, null, 1)
                 && send(menu, player, 3, Packets.Action.BACK, null, 0), "Cannot enable paid discovery");
         menu.setCarried(new ItemStack(Items.DIRT));
-        menu.clicked(0, 0, ClickType.PICKUP, player);
+        menu.clicked(0, 0, ContainerInput.PICKUP, player);
         check(menu.getCarried().isEmpty() && account.wholeBalance() == 1 && !account.isUnlocked(DIRT),
                 "Direct deposit unlocked dirt or failed to credit one TMU");
         check(send(menu, player, 4, Packets.Action.OPEN_CATALOG, null, 0) && entry(menu, DIRT).locked()
@@ -46,20 +40,19 @@ public final class TmuDiscoveryGameTests {
                 "Dirt did not unlock manually for exactly one TMU and one unit");
         check(send(menu, player, 6, Packets.Action.BACK, null, 0), "Cannot close paid catalog");
         player.getInventory().setItem(9, new ItemStack(Items.DIAMOND));
-        menu.clicked(TmuMenu.PLAYER_START, 0, ClickType.QUICK_MOVE, player);
+        menu.clicked(TmuMenu.PLAYER_START, 0, ContainerInput.QUICK_MOVE, player);
         check(player.getInventory().getItem(9).isEmpty() && !account.isUnlocked(DIAMOND)
                 && account.wholeBalance() == 8190, "Shift-click granted a discovery in paid mode");
         check(send(menu, player, 7, Packets.Action.OPEN_CATALOG, null, 0)
                 && send(menu, player, 8, Packets.Action.SET_DISCOVERY_MODE, null, 0)
                 && send(menu, player, 9, Packets.Action.BACK, null, 0), "Cannot switch back to traditional discovery");
         player.getInventory().setItem(9, new ItemStack(Items.DIAMOND));
-        menu.clicked(TmuMenu.PLAYER_START, 0, ClickType.QUICK_MOVE, player);
+        menu.clicked(TmuMenu.PLAYER_START, 0, ContainerInput.QUICK_MOVE, player);
         check(account.discoveries().equals(List.of(DIRT, DIAMOND)) && account.wholeBalance() == 16_380,
                 "Traditional deposit or permanent manual unlock was lost");
         test.succeed();
     }
 
-    @GameTest(template = "empty")
     public static void depositDiscoveryAndSelection(GameTestHelper test) {
         var entity = terminal(test, POS);
         var player = player(test, entity);
@@ -71,11 +64,11 @@ public final class TmuDiscoveryGameTests {
         check(send(menu, player, 3, Packets.Action.BACK, null, 0), "Catalog did not close");
 
         player.getInventory().setItem(9, new ItemStack(Items.WATER_BUCKET));
-        menu.clicked(TmuMenu.PLAYER_START, 0, ClickType.QUICK_MOVE, player);
+        menu.clicked(TmuMenu.PLAYER_START, 0, ContainerInput.QUICK_MOVE, player);
         check(account.discoveries().isEmpty() && player.getInventory().getItem(9).is(Items.WATER_BUCKET),
                 "Rejected stack created a discovery");
         menu.setCarried(new ItemStack(Items.DIRT, 5));
-        menu.clicked(0, 0, ClickType.PICKUP, player);
+        menu.clicked(0, 0, ContainerInput.PICKUP, player);
         long cost = Prices.price(DIRT);
         check(menu.getCarried().isEmpty() && account.balance() == cost * 5
                 && entry(menu, DIRT).equals(new Packets.Entry(DIRT, cost, false)), "Deposit did not discover dirt");
@@ -91,7 +84,6 @@ public final class TmuDiscoveryGameTests {
         test.succeed();
     }
 
-    @GameTest(template = "empty")
     public static void paidUnlockIsAtomic(GameTestHelper test) {
         var entity = terminal(test, POS);
         var player = player(test, entity);
@@ -106,8 +98,8 @@ public final class TmuDiscoveryGameTests {
         check(Prices.unlockPrices().size() == menu.catalogEntries().size()
                 && entry(menu, DIAMOND).equals(new Packets.Entry(DIAMOND, price, false, true))
                 && entry(menu, FRAG).cost() == 800, "Locked offers did not reflect the server's prices");
-        var water = ResourceLocation.tryParse("minecraft:water_bucket");
-        var barrier = ResourceLocation.tryParse("minecraft:barrier");
+        var water = Identifier.tryParse("minecraft:water_bucket");
+        var barrier = Identifier.tryParse("minecraft:barrier");
         check(Prices.price(water) > 0 && !Prices.commercialItem(Items.BARRIER)
                 && !Prices.commercialItem(Items.COMMAND_BLOCK) && !Prices.commercialItem(Items.FILLED_MAP)
                 && menu.catalogEntries().stream().noneMatch(row -> row.id().equals(water) || row.id().equals(barrier)),
@@ -156,7 +148,6 @@ public final class TmuDiscoveryGameTests {
         test.succeed();
     }
 
-    @GameTest(template = "empty")
     public static void discoveryModesShareOnePersistentAccount(GameTestHelper test) {
         var first = terminal(test, POS);
         var second = terminal(test, POS.east(2));
@@ -203,12 +194,11 @@ public final class TmuDiscoveryGameTests {
         test.succeed();
     }
 
-    @GameTest(template = "empty")
     public static void lockedCatalogSearchAndSort(GameTestHelper test) {
         var favorite = new Packets.Entry(DIRT, 16, true);
         var diamond = new Packets.Entry(DIAMOND, 8190 * 16, false);
         var fragment = new Packets.Entry(FRAG, 800, false, true);
-        var granite = new Packets.Entry(ResourceLocation.tryParse("minecraft:granite"), 30 * 16, false, true);
+        var granite = new Packets.Entry(Identifier.tryParse("minecraft:granite"), 30 * 16, false, true);
         var names = Map.of(DIRT, "Terra", DIAMOND, "Diamante", FRAG, "Âmbar", granite.id(), "Granito");
         var entries = List.of(diamond, favorite, granite, fragment);
         var locale = Locale.forLanguageTag("pt-BR");
@@ -232,28 +222,28 @@ public final class TmuDiscoveryGameTests {
     }
 
     private static Player player(GameTestHelper test, TmuEntity entity) {
-        var player = test.makeMockPlayer();
+        var player = test.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
         var pos = entity.getBlockPos();
         player.setPos(pos.getX() + .5, pos.getY(), pos.getZ() + .5);
         return player;
     }
 
-    private static Packets.Entry entry(TmuMenu menu, ResourceLocation item) {
+    private static Packets.Entry entry(TmuMenu menu, Identifier item) {
         return menu.catalogEntries().stream().filter(row -> row.id().equals(item)).findFirst()
-                .orElseThrow(() -> new GameTestAssertException("Missing catalog entry " + item));
+                .orElseThrow(() -> new GameTestAssertException(net.minecraft.network.chat.Component.literal("Missing catalog entry " + item), 0));
     }
 
-    private static boolean send(TmuMenu menu, Player player, long sequence, Packets.Action action, ResourceLocation item, int value) {
+    private static boolean send(TmuMenu menu, Player player, long sequence, Packets.Action action, Identifier item, int value) {
         long expectedCost = action == Packets.Action.ORDER ? Prices.price(item) : 0;
         return menu.handle(new Packets.Request(menu.containerId, menu.session(), sequence, action, item, value, expectedCost), player);
     }
 
-    private static boolean unlock(TmuMenu menu, Player player, long sequence, ResourceLocation item, long price) {
+    private static boolean unlock(TmuMenu menu, Player player, long sequence, Identifier item, long price) {
         return menu.handle(new Packets.Request(menu.containerId, menu.session(), sequence, Packets.Action.UNLOCK, item, 0, price),
                 player);
     }
 
     private static void check(boolean condition, String message) {
-        if (!condition) throw new GameTestAssertException(message);
+        if (!condition) throw new GameTestAssertException(net.minecraft.network.chat.Component.literal(message), 0);
     }
 }

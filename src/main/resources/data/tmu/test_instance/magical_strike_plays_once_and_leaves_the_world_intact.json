@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "tmu:magical_strike_plays_once_and_leaves_the_world_intact",
+  "environment": "minecraft:default",
+  "structure": "tmu:arcane_arena",
+  "max_ticks": 100
+}

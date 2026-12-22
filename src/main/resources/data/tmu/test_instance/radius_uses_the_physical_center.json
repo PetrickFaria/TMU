@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "tmu:radius_uses_the_physical_center",
+  "environment": "minecraft:default",
+  "structure": "tmu:arcane_arena",
+  "max_ticks": 100
+}

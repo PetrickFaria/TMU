@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "tmu:generated_pearl_and_marked_potion_can_be_used",
+  "environment": "minecraft:default",
+  "structure": "tmu:empty",
+  "max_ticks": 100
+}

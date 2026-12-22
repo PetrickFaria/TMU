@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "tmu:exact_golem_charge_and_committed_state",
+  "environment": "minecraft:default",
+  "structure": "tmu:arcane_arena",
+  "max_ticks": 100
+}

@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "tmu:arcane_textures_cover_every_model_face",
+  "environment": "minecraft:default",
+  "structure": "tmu:arcane_arena",
+  "max_ticks": 100
+}

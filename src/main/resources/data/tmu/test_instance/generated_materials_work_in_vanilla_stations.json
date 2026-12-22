@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "tmu:generated_materials_work_in_vanilla_stations",
+  "environment": "minecraft:default",
+  "structure": "tmu:empty",
+  "max_ticks": 100
+}

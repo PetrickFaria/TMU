@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "tmu:failed_and_reentrant_insertion_cannot_double_spend",
+  "environment": "minecraft:default",
+  "structure": "tmu:arcane_arena",
+  "max_ticks": 100
+}
