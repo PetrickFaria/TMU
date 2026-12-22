@@ -42,7 +42,7 @@ final class CrystalRenderer implements BlockEntityRenderer<TmuEntity, CrystalRen
     }
 
     @Override public void submit(State state, PoseStack pose, SubmitNodeCollector collector, CameraRenderState camera) {
-        collector.submitCustomGeometry(pose, RenderTypes.entityCutout(GLOW), (base, glow) -> {
+        collector.submitCustomGeometry(pose, RenderTypes.eyes(GLOW), (base, glow) -> {
             vertex(glow, base, .18f, .719f, .18f, 0, 0, 0, 1, 0, LightCoordsUtil.FULL_BRIGHT);
             vertex(glow, base, .18f, .719f, .82f, 0, 1, 0, 1, 0, LightCoordsUtil.FULL_BRIGHT);
             vertex(glow, base, .82f, .719f, .82f, 1, 1, 0, 1, 0, LightCoordsUtil.FULL_BRIGHT);
@@ -53,11 +53,11 @@ final class CrystalRenderer implements BlockEntityRenderer<TmuEntity, CrystalRen
         pose.translate(.5, 0, .5);
         pose.rotateDegrees(Axis.YP, 180 - state.facing.toYRot());
         pose.translate(-.5, 0, -.5);
-        collector.submitCustomGeometry(pose, RenderTypes.entityCutout(FRONT_GLOW), (facing, front) ->
+        collector.submitCustomGeometry(pose, RenderTypes.eyes(FRONT_GLOW), (facing, front) ->
                 sideGlow(front, facing, .972f, .027f, .028f, .027f, 0, -1));
-        collector.submitCustomGeometry(pose, RenderTypes.entityCutout(BACK_GLOW), (facing, back) ->
+        collector.submitCustomGeometry(pose, RenderTypes.eyes(BACK_GLOW), (facing, back) ->
                 sideGlow(back, facing, .028f, .973f, .972f, .973f, 0, 1));
-        collector.submitCustomGeometry(pose, RenderTypes.entityCutout(SIDE_GLOW), (facing, sides) -> {
+        collector.submitCustomGeometry(pose, RenderTypes.eyes(SIDE_GLOW), (facing, sides) -> {
             sideGlow(sides, facing, .027f, .028f, .027f, .972f, -1, 0);
             sideGlow(sides, facing, .973f, .972f, .973f, .028f, 1, 0);
         });
@@ -66,7 +66,8 @@ final class CrystalRenderer implements BlockEntityRenderer<TmuEntity, CrystalRen
         pose.pushPose();
         pose.translate(.5, 1.2, .5);
         pose.rotateDegrees(Axis.YP, state.angle);
-        collector.submitCustomGeometry(pose, RenderTypes.entityCutout(CRYSTAL), this::crystal);
+        // The texture supplies the shading. The emissive pass keeps it independent of world lighting.
+        collector.submitCustomGeometry(pose, RenderTypes.eyes(CRYSTAL), this::crystal);
         pose.popPose();
     }
 
@@ -79,11 +80,11 @@ final class CrystalRenderer implements BlockEntityRenderer<TmuEntity, CrystalRen
             float nx = (x1 + x2) * 3.2f, nz = (z1 + z2) * 3.2f;
             float u0 = (16 * side + .5f) / 64f, u1 = (16 * (side + 1) - .5f) / 64f;
             crystalVertex(crystal, transform, 0, HALF_HEIGHT, 0, u0, 0, nx, .32f, nz);
+            crystalVertex(crystal, transform, x2, 0, z2, u1, .49f, nx, .32f, nz);
             crystalVertex(crystal, transform, x1, 0, z1, u0, .49f, nx, .32f, nz);
-            crystalVertex(crystal, transform, x2, 0, z2, u1, .49f, nx, .32f, nz);
-            crystalVertex(crystal, transform, x2, 0, z2, u1, .49f, nx, .32f, nz);
-            crystalVertex(crystal, transform, x2, 0, z2, u1, .51f, nx, -.32f, nz);
+            crystalVertex(crystal, transform, x1, 0, z1, u0, .49f, nx, .32f, nz);
             crystalVertex(crystal, transform, x1, 0, z1, u0, .51f, nx, -.32f, nz);
+            crystalVertex(crystal, transform, x2, 0, z2, u1, .51f, nx, -.32f, nz);
             crystalVertex(crystal, transform, 0, -HALF_HEIGHT, 0, u0, 1, nx, -.32f, nz);
             crystalVertex(crystal, transform, 0, -HALF_HEIGHT, 0, u0, 1, nx, -.32f, nz);
         }
