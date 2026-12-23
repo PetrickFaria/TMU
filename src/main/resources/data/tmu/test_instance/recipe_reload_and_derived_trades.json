@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "tmu:recipe_reload_and_derived_trades",
+  "structure": "tmu:empty",
+  "environment": "tmu:recipe_reload",
+  "max_ticks": 200
+}

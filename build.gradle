@@ -4,7 +4,7 @@ plugins {
 }
 
 group = 'io.github.petrickfaria.tmu'
-version = '26.4.1-1.0.0'
+version = '26.4.1-1.1.0'
 java.toolchain.languageVersion = JavaLanguageVersion.of(25)
 
 minecraft {

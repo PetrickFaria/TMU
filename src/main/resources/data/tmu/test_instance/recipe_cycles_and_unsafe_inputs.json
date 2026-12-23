@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "tmu:recipe_cycles_and_unsafe_inputs",
+  "structure": "tmu:empty",
+  "environment": "minecraft:default",
+  "max_ticks": 200
+}

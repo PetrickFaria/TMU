@@ -53,6 +53,9 @@ final class TmuTestRegistration {
         register(tests, "generated_chest_return_retains_penalty_after_serialization", TmuGeneratedGameTests::generatedChestReturnRetainsPenaltyAfterSerialization);
         register(tests, "administrative_prices_and_live_trading", TmuPriceGameTests::administrativePricesAndLiveTrading);
         register(tests, "exact_stack_tooltips", TmuPriceGameTests::exactStackTooltips);
+        register(tests, "recipe_quantities_alternatives_and_chains", TmuRecipeGameTests::quantitiesAlternativesAndChains);
+        register(tests, "recipe_cycles_and_unsafe_inputs", TmuRecipeGameTests::cyclesAndUnsafeInputs);
+        register(tests, "recipe_reload_and_derived_trades", TmuRecipeGameTests::reloadAndTradeDerivedItems);
         tests.register(bus);
     }
 

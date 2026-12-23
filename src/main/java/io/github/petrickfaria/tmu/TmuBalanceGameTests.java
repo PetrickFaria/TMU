@@ -16,7 +16,7 @@ import net.minecraft.world.item.Items;
 
 public final class TmuBalanceGameTests {
     private static final Identifier STAIRS = Identifier.fromNamespaceAndPath("minecraft", "acacia_stairs");
-    private static final Identifier SLAB = Identifier.fromNamespaceAndPath("minecraft", "cobblestone_slab");
+    private static final Identifier DIRT = Identifier.fromNamespaceAndPath("minecraft", "dirt");
 
     private TmuBalanceGameTests() {}
 
@@ -87,21 +87,29 @@ public final class TmuBalanceGameTests {
         var data = new TmuPlayerData();
         var id = UUID.randomUUID();
         var small = data.account(id);
-        check(small.deposit(marked(SLAB, 1)) && small.balance() == 6 && small.wholeBalance() == 0,
+        var wornTool = new ItemStack(Items.STONE_PICKAXE);
+        long fullValue = Prices.redemption(wornTool);
+        int durability = wornTool.getMaxDamage();
+        int remaining = (int) ((2 * durability + fullValue / 4 - 1) / (fullValue / 4));
+        wornTool.setDamageValue(durability - remaining);
+        var generatedTool = wornTool.copy();
+        Prices.markGenerated(generatedTool);
+        check(small.deposit(generatedTool.copy()) && small.balance() == 6 && small.wholeBalance() == 0,
                 "Sub-TMU value did not settle as zero with a retained remainder");
         var reloaded = TmuPlayerData.load(data.save(new CompoundTag())).account(id);
-        check(reloaded.deposit(new ItemStack(Items.COBBLESTONE_SLAB)) && reloaded.wholeBalance() == 1
+        check(reloaded.deposit(wornTool.copy()) && reloaded.wholeBalance() == 1
                 && reloaded.balance() == 14, "Reload or mixed provenance lost the rounding remainder");
-        check(reloaded.produce(SLAB, 0) == 1 && reloaded.balance() == 6 && reloaded.wholeBalance() == 0,
-                "Fractional base price was changed or spent more than once");
-        check(reloaded.produce(SLAB, 0) == 0, "Rounded public balance bypassed exact affordability");
+        check(reloaded.deposit(new ItemStack(Items.DIRT)) && reloaded.produce(DIRT, 0) == 1
+                && reloaded.balance() == 14 && reloaded.wholeBalance() == 1, "Purchase lost the fractional remainder");
+        check(reloaded.produce(DIRT, 0) == 0, "Rounded public balance bypassed exact affordability");
 
         changes.clear();
         var tracked = new TmuAccount(() -> {}, changes::add);
-        check(tracked.deposit(marked(SLAB, 1)) && changes.isEmpty(), "Hidden residue sent a redundant visual update");
-        tracked.deposit(new ItemStack(Items.COBBLESTONE_SLAB));
-        tracked.produce(SLAB, 0);
-        check(changes.equals(List.of(1L, 0L)), "Balance updates did not follow deposits and purchases");
+        check(tracked.deposit(generatedTool.copy()) && changes.isEmpty(), "Hidden residue sent a redundant visual update");
+        tracked.deposit(wornTool.copy());
+        tracked.deposit(new ItemStack(Items.DIRT));
+        tracked.produce(DIRT, 0);
+        check(changes.equals(List.of(1L, 2L, 1L)), "Balance updates did not follow deposits and purchases");
         test.succeed();
     }
 

@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "tmu:recipe_quantities_alternatives_and_chains",
+  "structure": "tmu:empty",
+  "environment": "minecraft:default",
+  "max_ticks": 200
+}
