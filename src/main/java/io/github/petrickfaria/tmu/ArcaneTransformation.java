@@ -23,11 +23,13 @@ import net.minecraft.world.level.block.state.pattern.BlockPatternBuilder;
 import net.minecraft.world.level.block.state.pattern.BlockInWorld;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.event.entity.EntityJoinLevelEvent;
-import net.minecraftforge.event.entity.living.LivingHurtEvent;
-import net.minecraftforge.event.level.BlockEvent;
-import net.minecraftforge.eventbus.api.listener.Priority;
+import net.neoforged.neoforge.event.tick.LevelTickEvent;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.common.util.FakePlayer;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+import net.neoforged.neoforge.event.level.BlockEvent;
 
 public final class ArcaneTransformation {
     static final long COST_TMU = 1_000_000;
@@ -50,16 +52,16 @@ public final class ArcaneTransformation {
     }
 
     static void register() {
-        BlockEvent.EntityPlaceEvent.BUS.addListener(Priority.LOWEST, ArcaneTransformation::placed);
-        EntityJoinLevelEvent.BUS.addListener(ArcaneTransformation::joined);
-        TickEvent.LevelTickEvent.Post.BUS.addListener(ArcaneTransformation::endTick);
-        LivingHurtEvent.BUS.addListener(ArcaneTransformation::damage);
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, ArcaneTransformation::placed);
+        NeoForge.EVENT_BUS.addListener(ArcaneTransformation::joined);
+        NeoForge.EVENT_BUS.addListener(ArcaneTransformation::endTick);
+        NeoForge.EVENT_BUS.addListener(ArcaneTransformation::damage);
     }
 
     public static void placed(BlockEvent.EntityPlaceEvent event) {
         if (!(event.getLevel() instanceof ServerLevel level) || !(event.getEntity() instanceof ServerPlayer player)
-                || player.connection == null || !isPumpkin(event.getPlacedBlock())
-                || event.getBlockSnapshot().getReplacedBlock().is(event.getPlacedBlock().getBlock())) return;
+                || player.connection == null || player instanceof FakePlayer || !isPumpkin(event.getPlacedBlock())
+                || event.getBlockSnapshot().getState().is(event.getPlacedBlock().getBlock())) return;
         var frame = IRON_FRAME.find(level, event.getPos());
         if (frame == null || !frame.getBlock(1, 0, 0).getPos().equals(event.getPos())) return;
         // Forge posts placement before it runs onPlace. Vanilla will join the golem at the foot position.
@@ -79,11 +81,11 @@ public final class ArcaneTransformation {
         }
     }
 
-    public static void endTick(TickEvent.LevelTickEvent.Post event) {
-        if (event.level() instanceof ServerLevel level) MANUAL_HEADS.remove(level);
+    public static void endTick(LevelTickEvent.Post event) {
+        if (event.getLevel() instanceof ServerLevel level) MANUAL_HEADS.remove(level);
     }
 
-    public static void damage(LivingHurtEvent event) {
+    public static void damage(LivingIncomingDamageEvent event) {
         // Vanilla still rolls melee damage and applies normal armor, enchantments, animation and knockback.
         if (event.getSource().getDirectEntity() instanceof ArcaneGolem
                 && event.getSource().getMsgId().equals("mob")) event.setAmount(event.getAmount() * 2);

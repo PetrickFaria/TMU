@@ -12,13 +12,13 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.eventbus.api.listener.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
 
-@Mod.EventBusSubscriber(modid = Tmu.ID, value = Dist.CLIENT)
+@EventBusSubscriber(modid = Tmu.ID, value = Dist.CLIENT)
 public final class CrystalEffects {
     private static final int PARTICLES_PER_TICK = 12;
     static CrystalMotion motion = new CrystalMotion();
@@ -26,7 +26,7 @@ public final class CrystalEffects {
 
     private CrystalEffects() {}
 
-    @SubscribeEvent public static void tick(TickEvent.ClientTickEvent.Pre event) {
+    @SubscribeEvent public static void tick(ClientTickEvent.Pre event) {
         var minecraft = Minecraft.getInstance();
         remainingParticles = 0;
         if (minecraft.level != null && !minecraft.isPaused()) {

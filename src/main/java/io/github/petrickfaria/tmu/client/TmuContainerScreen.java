@@ -14,7 +14,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraft.core.registries.BuiltInRegistries;
 
 abstract class TmuContainerScreen extends AbstractContainerScreen<TmuMenu> {
     protected static final int CREAM = 0xfff8ecfb;
@@ -90,7 +90,7 @@ abstract class TmuContainerScreen extends AbstractContainerScreen<TmuMenu> {
     }
 
     protected static ItemStack stack(Packets.Entry entry) {
-        var item = ForgeRegistries.ITEMS.getValue(entry.id());
+        var item = BuiltInRegistries.ITEM.getValue(entry.id());
         return item == null ? ItemStack.EMPTY : new ItemStack(item);
     }
 

@@ -23,13 +23,15 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.display.SlotDisplay;
-import net.minecraftforge.common.capabilities.ForgeCapabilities;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.transfer.access.ItemAccess;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.DebugStickItem;
 import net.minecraft.world.item.GameMasterBlockItem;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -42,7 +44,8 @@ import net.minecraft.world.item.crafting.RecipeManager;
 import net.minecraft.world.item.crafting.ShapedRecipe;
 import net.minecraft.world.item.crafting.ShapelessRecipe;
 import net.minecraft.world.item.crafting.StonecutterRecipe;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraft.world.level.block.ShulkerBoxBlock;
+import net.minecraft.core.registries.BuiltInRegistries;
 
 public final class Prices {
     public static final int UNITS_PER_TMU = 16;
@@ -85,7 +88,7 @@ public final class Prices {
     }
 
     static long redemption(ItemStack stack) {
-        return redemption(stack, price(ForgeRegistries.ITEMS.getKey(stack.getItem())));
+        return redemption(stack, price(BuiltInRegistries.ITEM.getKey(stack.getItem())));
     }
 
     public static long redemption(ItemStack stack, long unitPrice) {
@@ -112,10 +115,15 @@ public final class Prices {
         if (!custom.isEmpty() || stack.isBroken()) return false;
         if (!stack.getComponentsPatch().forget(type -> type == DataComponents.CUSTOM_DATA
                 || (type == DataComponents.DAMAGE && stack.isDamageableItem())).isEmpty()) return false;
-        // Persistent item data can also be owned by a Forge capability provider.
-        return !stack.getCapability(ForgeCapabilities.ITEM_HANDLER).isPresent()
-                && !stack.getCapability(ForgeCapabilities.FLUID_HANDLER_ITEM).isPresent()
-                && !stack.getCapability(ForgeCapabilities.ENERGY).isPresent();
+        // Capabilities may expose state outside the components used to price the stack.
+        var access = ItemAccess.forStack(stack);
+        // The vanilla shulker handler stores its contents in the CONTAINER component checked above.
+        boolean vanillaShulker = stack.getItem() instanceof BlockItem blockItem
+                && blockItem.getBlock() instanceof ShulkerBoxBlock
+                && BuiltInRegistries.ITEM.getKey(blockItem).getNamespace().equals("minecraft");
+        return (vanillaShulker || stack.getCapability(Capabilities.Item.ITEM, access) == null)
+                && (stack.is(Items.BUCKET) || stack.getCapability(Capabilities.Fluid.ITEM, access) == null)
+                && stack.getCapability(Capabilities.Energy.ITEM, access) == null;
     }
 
     static boolean returnsBucket(ItemStack stack) {
@@ -141,10 +149,13 @@ public final class Prices {
                 String key = entry.getKey();
                 BigDecimal raw = entry.getValue().getAsBigDecimal();
                 if (key.startsWith("#")) {
-                    TagKey<Item> tag = TagKey.create(Registries.ITEM, Identifier.parse(key.substring(1)));
-                    ForgeRegistries.ITEMS.tags().getTag(tag).forEach(item -> references.putIfAbsent(item, raw));
+                    var id = Identifier.parse(key.substring(1));
+                    addTaggedReferences(id, raw, references);
+                    if (id.getNamespace().equals("forge")) {
+                        addTaggedReferences(Identifier.fromNamespaceAndPath("c", id.getPath()), raw, references);
+                    }
                 } else {
-                    Item item = ForgeRegistries.ITEMS.getValue(Identifier.parse(key));
+                    Item item = BuiltInRegistries.ITEM.getValue(Identifier.parse(key));
                     if (item != null && item != Items.AIR) {
                         if (explicit) references.put(item, raw);
                         else references.putIfAbsent(item, raw);
@@ -154,6 +165,12 @@ public final class Prices {
         } catch (java.io.IOException exception) {
             throw new IllegalStateException("Unable to load bundled EMC table " + path, exception);
         }
+    }
+
+    private static void addTaggedReferences(Identifier id, BigDecimal price, Map<Item, BigDecimal> references) {
+        var tag = TagKey.create(Registries.ITEM, id);
+        BuiltInRegistries.ITEM.get(tag)
+                .ifPresent(items -> items.forEach(item -> references.putIfAbsent(item.value(), price)));
     }
 
     static void load(MinecraftServer server) {
@@ -166,7 +183,7 @@ public final class Prices {
             try {
                 if (quantize(raw) > 0) references.putIfAbsent(item, raw);
             } catch (ArithmeticException exception) {
-                LogUtils.getLogger().warn("ProjectE EMC outside the TMU balance range for {}", ForgeRegistries.ITEMS.getKey(item));
+                LogUtils.getLogger().warn("ProjectE EMC outside the TMU balance range for {}", BuiltInRegistries.ITEM.getKey(item));
             }
         });
         vanillaReferences().forEach(references::putIfAbsent);
@@ -182,9 +199,9 @@ public final class Prices {
         var fixed = new HashMap<Identifier, Long>();
         references.forEach((item, raw) -> {
             try {
-                fixed.put(ForgeRegistries.ITEMS.getKey(item), quantize(raw));
+                fixed.put(BuiltInRegistries.ITEM.getKey(item), quantize(raw));
             } catch (ArithmeticException exception) {
-                LogUtils.getLogger().warn("Reference price outside the TMU balance range for {}", ForgeRegistries.ITEMS.getKey(item));
+                LogUtils.getLogger().warn("Reference price outside the TMU balance range for {}", BuiltInRegistries.ITEM.getKey(item));
             }
         });
         referencePrices = Map.copyOf(fixed);
@@ -216,7 +233,7 @@ public final class Prices {
 
         var forUnlock = new HashMap<Identifier, Long>();
         effective.forEach((id, units) -> {
-            if (commercialItem(ForgeRegistries.ITEMS.getValue(id))) forUnlock.put(id, units);
+            if (commercialItem(BuiltInRegistries.ITEM.getValue(id))) forUnlock.put(id, units);
         });
         prices = Map.copyOf(effective);
         unlockPrices = Map.copyOf(forUnlock);
@@ -243,8 +260,8 @@ public final class Prices {
             String quoted = units > 0 ? BigDecimal.valueOf(units).divide(BigDecimal.valueOf(16)).toPlainString() : "";
             rows.add(recipe.id() + "\t" + output + "\t" + status + "\t" + quoted);
         }
-        ForgeRegistries.ITEMS.getKeys().stream().sorted()
-                .filter(id -> price(id) == 0 && commercialItem(ForgeRegistries.ITEMS.getValue(id)))
+        BuiltInRegistries.ITEM.keySet().stream().sorted()
+                .filter(id -> price(id) == 0 && commercialItem(BuiltInRegistries.ITEM.getValue(id)))
                 .forEach(id -> rows.add("\t" + id + "\tno_item_price\t"));
         LogUtils.getLogger().info("TMU prices loaded: {} items; {} recipes analyzed ({} supported, {} skipped), {} items inferred ({} from other mods), {} unsafe inference(s)",
                 prices.size(), recipes.size() + unsupportedRecipes.size(), recipes.size(), unsupportedRecipes.size(),
@@ -259,7 +276,7 @@ public final class Prices {
     static void applyOverrides(JsonObject overrides, Map<Item, BigDecimal> references) {
         overrides.entrySet().forEach(entry -> {
             Identifier id = Identifier.tryParse(entry.getKey());
-            Item item = id == null ? null : ForgeRegistries.ITEMS.getValue(id);
+            Item item = id == null ? null : BuiltInRegistries.ITEM.getValue(id);
             if (item == null || item == Items.AIR || item == Tmu.FRAGMENTITE.get()) return;
             try {
                 var json = entry.getValue().getAsJsonPrimitive();
@@ -309,18 +326,18 @@ public final class Prices {
             for (var stack : group) {
                 if (!stack.getCraftingRemainder().isEmpty()) throw new IllegalArgumentException("returned_or_reusable_input");
                 if (validIngredient(stack)) {
-                    options.add(new RecipePricing.Option<>(ForgeRegistries.ITEMS.getKey(stack.getItem()), stack.getCount()));
+                    options.add(new RecipePricing.Option<>(BuiltInRegistries.ITEM.getKey(stack.getItem()), stack.getCount()));
                 }
             }
             if (options.isEmpty()) throw new IllegalArgumentException("unsupported_ingredient");
             groups.add(List.copyOf(options));
         }
-        return new RecipePricing.Recipe<>(id, List.copyOf(groups), ForgeRegistries.ITEMS.getKey(output.getItem()), output.getCount());
+        return new RecipePricing.Recipe<>(id, List.copyOf(groups), BuiltInRegistries.ITEM.getKey(output.getItem()), output.getCount());
     }
 
     private static boolean validIngredient(ItemStack stack) {
         return supportedStack(stack) && !stack.isDamaged() && !generated(stack) && !restrictedItem(stack.getItem())
-                && ForgeRegistries.ITEMS.getKey(stack.getItem()) != null;
+                && BuiltInRegistries.ITEM.getKey(stack.getItem()) != null;
     }
 
     private static ItemStack recipeOutput(Recipe<?> recipe) {

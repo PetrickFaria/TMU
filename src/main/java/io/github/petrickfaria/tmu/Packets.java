@@ -1,6 +1,5 @@
 package io.github.petrickfaria.tmu;
 
-import io.github.petrickfaria.tmu.client.ClientPackets;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
@@ -12,16 +11,13 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.players.PlayerList;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.network.NetworkDirection;
-import net.minecraftforge.network.ChannelBuilder;
-import net.minecraftforge.network.PacketDistributor;
-import net.minecraftforge.network.SimpleChannel;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
 public final class Packets {
-    private static final int VERSION = 11;
-    private static final SimpleChannel CHANNEL =
-            ChannelBuilder.named(Tmu.id("main")).networkProtocolVersion(VERSION).simpleChannel();
-
     private Packets() {}
 
     public enum Action {
@@ -41,7 +37,11 @@ public final class Packets {
         }
     }
     record Request(int menuId, UUID session, long sequence, Action action, Identifier item, int quantity,
-                   long expectedCost) {
+                   long expectedCost) implements CustomPacketPayload {
+        static final Type<Request> TYPE = new Type<>(Tmu.id("request"));
+        static final StreamCodec<FriendlyByteBuf, Request> CODEC = StreamCodec.ofMember(Request::write, Request::read);
+        @Override public Type<Request> type() { return TYPE; }
+
         Request(int menuId, UUID session, long sequence, Action action, Identifier item, int quantity) {
             this(menuId, session, sequence, action, item, quantity, 0);
         }
@@ -67,7 +67,11 @@ public final class Packets {
         }
     }
 
-    public record Snapshot(int menuId, UUID session, long balance, Identifier selected, int catalogOrder, boolean paidDiscovery, List<Entry> catalog) {
+    public record Snapshot(int menuId, UUID session, long balance, Identifier selected, int catalogOrder, boolean paidDiscovery, List<Entry> catalog) implements CustomPacketPayload {
+        public static final Type<Snapshot> TYPE = new Type<>(Tmu.id("snapshot"));
+        static final StreamCodec<FriendlyByteBuf, Snapshot> CODEC = StreamCodec.ofMember(Snapshot::write, Snapshot::read);
+        @Override public Type<Snapshot> type() { return TYPE; }
+
         static Snapshot read(FriendlyByteBuf buffer) {
             int menuId = buffer.readVarInt();
             UUID session = buffer.readUUID();
@@ -99,7 +103,11 @@ public final class Packets {
         }
     }
 
-    public record PriceSheet(Map<Identifier, Long> prices) {
+    public record PriceSheet(Map<Identifier, Long> prices) implements CustomPacketPayload {
+        public static final Type<PriceSheet> TYPE = new Type<>(Tmu.id("prices"));
+        static final StreamCodec<FriendlyByteBuf, PriceSheet> CODEC = StreamCodec.ofMember(PriceSheet::write, PriceSheet::read);
+        @Override public Type<PriceSheet> type() { return TYPE; }
+
         static PriceSheet read(FriendlyByteBuf buffer) {
             int count = buffer.readVarInt();
             if (count < 0 || count > 65536) throw new IllegalArgumentException("Invalid TMU price list length");
@@ -117,12 +125,20 @@ public final class Packets {
         }
     }
 
-    record Balance(long wholeTmu) {
+    public record Balance(long wholeTmu) implements CustomPacketPayload {
+        public static final Type<Balance> TYPE = new Type<>(Tmu.id("balance"));
+        static final StreamCodec<FriendlyByteBuf, Balance> CODEC = StreamCodec.ofMember(Balance::write, Balance::read);
+        @Override public Type<Balance> type() { return TYPE; }
+
         static Balance read(FriendlyByteBuf buffer) { return new Balance(buffer.readVarLong()); }
         void write(FriendlyByteBuf buffer) { buffer.writeVarLong(wholeTmu); }
     }
 
-    public record ArcaneStrike(Identifier dimension, int entityId, Vec3 impact, long seed) {
+    public record ArcaneStrike(Identifier dimension, int entityId, Vec3 impact, long seed) implements CustomPacketPayload {
+        public static final Type<ArcaneStrike> TYPE = new Type<>(Tmu.id("arcane_strike"));
+        static final StreamCodec<FriendlyByteBuf, ArcaneStrike> CODEC = StreamCodec.ofMember(ArcaneStrike::write, ArcaneStrike::read);
+        @Override public Type<ArcaneStrike> type() { return TYPE; }
+
         static ArcaneStrike read(FriendlyByteBuf buffer) {
             return new ArcaneStrike(buffer.readIdentifier(), buffer.readVarInt(),
                     new Vec3(buffer.readDouble(), buffer.readDouble(), buffer.readDouble()), buffer.readLong());
@@ -138,36 +154,22 @@ public final class Packets {
         }
     }
 
-    static void register() {
-        CHANNEL.messageBuilder(Request.class, 0, NetworkDirection.PLAY_TO_SERVER)
-                .encoder(Request::write).decoder(Request::read)
-                .consumerMainThread((request, context) -> {
-                    ServerPlayer sender = context.getSender();
-                    if (sender != null && sender.containerMenu instanceof TmuMenu menu && menu.handle(request, sender)) {
-                        menu.broadcastChanges();
-                    }
-                }).add();
-        CHANNEL.messageBuilder(Snapshot.class, 1, NetworkDirection.PLAY_TO_CLIENT)
-                .encoder(Snapshot::write).decoder(Snapshot::read)
-                .consumerMainThread((snapshot, context) ->
-                        ClientPackets.receive(snapshot)).add();
-        CHANNEL.messageBuilder(PriceSheet.class, 2, NetworkDirection.PLAY_TO_CLIENT)
-                .encoder(PriceSheet::write).decoder(PriceSheet::read)
-                .consumerMainThread((sheet, context) ->
-                        ClientPackets.receivePrices(sheet)).add();
-        CHANNEL.messageBuilder(Balance.class, 3, NetworkDirection.PLAY_TO_CLIENT)
-                .encoder(Balance::write).decoder(Balance::read)
-                .consumerMainThread((balance, context) ->
-                        ClientPackets.receiveBalance(balance.wholeTmu())).add();
-        CHANNEL.messageBuilder(ArcaneStrike.class, 4, NetworkDirection.PLAY_TO_CLIENT)
-                .encoder(ArcaneStrike::write).decoder(ArcaneStrike::read)
-                .consumerMainThread((strike, context) ->
-                        ClientPackets.receiveStrike(strike)).add();
-        CHANNEL.build();
+    static void register(RegisterPayloadHandlersEvent event) {
+        var registrar = event.registrar("1");
+        registrar.playToServer(Request.TYPE, Request.CODEC, (request, context) -> {
+            if (context.player() instanceof ServerPlayer sender && sender.containerMenu instanceof TmuMenu menu
+                    && menu.handle(request, sender)) {
+                menu.broadcastChanges();
+            }
+        });
+        registrar.playToClient(Snapshot.TYPE, Snapshot.CODEC);
+        registrar.playToClient(PriceSheet.TYPE, PriceSheet.CODEC);
+        registrar.playToClient(Balance.TYPE, Balance.CODEC);
+        registrar.playToClient(ArcaneStrike.TYPE, ArcaneStrike.CODEC);
     }
 
     static void sendPrices(ServerPlayer player, PriceSheet sheet) {
-        CHANNEL.send(sheet, PacketDistributor.PLAYER.with(player));
+        PacketDistributor.sendToPlayer(player, sheet);
     }
 
     static void broadcastPrices(PlayerList players) {
@@ -179,19 +181,18 @@ public final class Packets {
     }
 
     static void sendBalance(ServerPlayer player, long amount) {
-        CHANNEL.send(new Balance(amount), PacketDistributor.PLAYER.with(player));
+        PacketDistributor.sendToPlayer(player, new Balance(amount));
     }
 
     static void sendArcaneStrike(ServerLevel level, int entityId, Vec3 impact) {
         if (level.players().isEmpty()) return;
-        var target = new PacketDistributor.TargetPoint(impact.x, impact.y, impact.z, 64, level.dimension());
-        CHANNEL.send(new ArcaneStrike(level.dimension().identifier(), entityId, impact, level.getRandom().nextLong()),
-                PacketDistributor.NEAR.with(target));
+        PacketDistributor.sendToPlayersNear(level, null, impact.x, impact.y, impact.z, 64,
+                new ArcaneStrike(level.dimension().identifier(), entityId, impact, level.getRandom().nextLong()));
     }
 
     static void send(ServerPlayer player, Snapshot snapshot) {
-        CHANNEL.send(snapshot, PacketDistributor.PLAYER.with(player));
+        PacketDistributor.sendToPlayer(player, snapshot);
     }
 
-    static void request(Request request) { CHANNEL.send(request, PacketDistributor.SERVER.noArg()); }
+    static void request(Request request) { ClientPacketDistributor.sendToServer(request); }
 }

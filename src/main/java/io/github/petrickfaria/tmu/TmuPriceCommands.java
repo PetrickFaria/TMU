@@ -12,8 +12,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
-import net.minecraftforge.event.RegisterCommandsEvent;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.minecraft.core.registries.BuiltInRegistries;
 
 final class TmuPriceCommands {
     private static final SimpleCommandExceptionType DENIED = error("denied");
@@ -96,7 +96,7 @@ final class TmuPriceCommands {
     }
 
     private static Identifier id(Item item) {
-        return ForgeRegistries.ITEMS.getKey(item);
+        return BuiltInRegistries.ITEM.getKey(item);
     }
 
     private static String amount(ServerPlayer player, long units) {

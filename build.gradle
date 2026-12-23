@@ -1,45 +1,41 @@
 plugins {
-    id 'java'
-    id 'net.minecraftforge.gradle' version '7.0.17'
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.151'
 }
 
 group = 'io.github.petrickfaria.tmu'
-version = '1.21.11-1.0.0'
+version = '1.21.11-neoforge-1.0.0'
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
-minecraft {
-    mappings channel: 'official', version: '1.21.11'
+neoForge {
+    version = '21.11.48'
+
     runs {
-        configureEach {
-            workingDir = layout.projectDirectory.dir('run-1.21.11/client')
-            systemProperty 'eventbus.api.strictRuntimeChecks', 'true'
-            systemProperty 'forge.enabledGameTestNamespaces', 'tmu'
+        client {
+            client()
+            gameDirectory = file('run-neoforge/client')
         }
-        register('client')
-        register('server') {
-            workingDir = layout.projectDirectory.dir('run-1.21.11/server')
-            args '--nogui'
+        server {
+            server()
+            gameDirectory = file('run-neoforge/server')
+            programArgument '--nogui'
         }
-        register('gameTestServer') {
-            workingDir = layout.projectDirectory.dir('run-1.21.11/game-test')
-            args '--tests', 'tmu:*'
+        gameTestServer {
+            type = 'gameTestServer'
+            gameDirectory = file('run-neoforge/game-test')
+            systemProperty 'neoforge.enabledGameTestNamespaces', 'tmu'
+            programArguments.addAll '--tests', 'tmu:*'
+        }
+    }
+    mods {
+        tmu {
+            sourceSet sourceSets.main
         }
     }
 }
 
-repositories {
-    minecraft.mavenizer(it)
-    maven fg.forgeMaven
-    maven fg.minecraftLibsMaven
-    mavenCentral()
-}
-dependencies {
-    implementation minecraft.dependency('net.minecraftforge:forge:1.21.11-61.2.6')
-    annotationProcessor 'net.minecraftforge:eventbus-validator:7.0.6'
-}
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
-    options.compilerArgs += ['-Xmaxerrs', '500']
 }
 tasks.named('jar', Jar).configure {
     manifest.attributes('Implementation-Version': project.version)

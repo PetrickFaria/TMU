@@ -74,6 +74,10 @@ public final class ArcaneGolem extends IronGolem {
 
     @Override public void readAdditionalSaveData(ValueInput tag) {
         super.readAdditionalSaveData(tag);
+        if (getPersistentData().read(CREATOR, UUIDUtil.CODEC).isEmpty()) {
+            tag.child("ForgeData").flatMap(data -> data.read(CREATOR, UUIDUtil.CODEC))
+                    .ifPresent(creator -> getPersistentData().store(CREATOR, UUIDUtil.CODEC, creator));
+        }
         var maxHealth = getAttribute(Attributes.MAX_HEALTH);
         if (maxHealth.getBaseValue() == LEGACY_MAX_HEALTH) {
             float fraction = getHealth() / getMaxHealth();

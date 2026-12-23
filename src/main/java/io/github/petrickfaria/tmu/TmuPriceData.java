@@ -9,7 +9,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.saveddata.SavedData;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraft.core.registries.BuiltInRegistries;
 
 final class TmuPriceData extends SavedData {
     private static final SavedDataType<TmuPriceData> TYPE = new SavedDataType<>("tmu_prices",
@@ -57,7 +57,7 @@ final class TmuPriceData extends SavedData {
 
     void applyTo(Map<Identifier, Long> table) {
         values.forEach((id, units) -> {
-            var item = ForgeRegistries.ITEMS.getValue(id);
+            var item = BuiltInRegistries.ITEM.getValue(id);
             if (item != null && item != Items.AIR) table.put(id, units);
         });
     }

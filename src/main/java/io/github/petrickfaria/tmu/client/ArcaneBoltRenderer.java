@@ -14,15 +14,15 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
-import net.minecraftforge.event.TickEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
-import net.minecraftforge.eventbus.api.listener.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
 
-@Mod.EventBusSubscriber(modid = Tmu.ID, value = Dist.CLIENT)
+@EventBusSubscriber(modid = Tmu.ID, value = Dist.CLIENT)
 public final class ArcaneBoltRenderer {
     private static final int LIFETIME = 10;
     private static final Map<Integer, Bolt> BOLTS = new HashMap<>();
@@ -49,7 +49,7 @@ public final class ArcaneBoltRenderer {
         BOLTS.put(strike.entityId(), new Bolt(level, level.getGameTime(), strike.impact(), trunk, fork));
     }
 
-    @SubscribeEvent public static void tick(TickEvent.ClientTickEvent.Post event) {
+    @SubscribeEvent public static void tick(ClientTickEvent.Post event) {
         var level = Minecraft.getInstance().level;
         BOLTS.values().removeIf(bolt -> bolt.level() != level || level.getGameTime() - bolt.start() >= LIFETIME);
     }

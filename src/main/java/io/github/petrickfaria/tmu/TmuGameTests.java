@@ -5,6 +5,8 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.Locale;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.inventory.ClickType;
@@ -12,7 +14,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraftforge.common.capabilities.ForgeCapabilities;
+import net.neoforged.neoforge.capabilities.Capabilities;
 
 public final class TmuGameTests {
     private static final BlockPos POS = new BlockPos(1, 1, 1);
@@ -28,7 +30,7 @@ public final class TmuGameTests {
         check(new ItemStack(Tmu.FRAGMENTITE.get()).getMaxStackSize() == 64, "Fragmentite stack size");
         check(entity.getBlockState().getCollisionShape(test.getLevel(), entity.getBlockPos()).bounds().maxY == .75,
                 "Base height must be 12/16");
-        check(!entity.getCapability(ForgeCapabilities.ITEM_HANDLER).isPresent(), "Hopper handler exposed");
+        check(test.getLevel().getCapability(Capabilities.Item.BLOCK, entity.getBlockPos(), Direction.DOWN) == null, "Hopper handler exposed");
         test.succeed();
     }
 
@@ -437,7 +439,7 @@ public final class TmuGameTests {
     }
 
     public static void economyAudit(GameTestHelper test) throws java.io.IOException {
-        var ids = net.minecraftforge.registries.ForgeRegistries.ITEMS.getKeys().stream()
+        var ids = BuiltInRegistries.ITEM.keySet().stream()
                 .sorted().toList();
         var references = Prices.seedReferences();
         var vanilla = Prices.vanillaReferences();
@@ -447,7 +449,7 @@ public final class TmuGameTests {
         var rows = new java.util.ArrayList<String>();
         rows.add("item\temc_referencia\tvalor_tmu\ttestado");
         for (var id : ids) {
-            var item = net.minecraftforge.registries.ForgeRegistries.ITEMS.getValue(id);
+            var item = BuiltInRegistries.ITEM.getValue(id);
             Long emc = live.get(item);
             if (emc != null) upstream.put(id.toString(), emc);
             BigDecimal reference = references.get(item);
@@ -461,7 +463,7 @@ public final class TmuGameTests {
                 rows.add(label + "\tsem preço");
                 continue;
             }
-            var stack = new ItemStack(net.minecraftforge.registries.ForgeRegistries.ITEMS.getValue(id));
+            var stack = new ItemStack(BuiltInRegistries.ITEM.getValue(id));
             if (Prices.returnsBucket(stack)) {
                 check(!account.canDeposit(stack), "Priced filled bucket can lose its contents: " + id);
                 rows.add(label + Prices.format(price, Locale.ROOT) + "\tbalde com conteúdo");

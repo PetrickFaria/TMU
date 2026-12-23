@@ -4,8 +4,8 @@ import com.mojang.logging.LogUtils;
 import java.util.HashMap;
 import java.util.Map;
 import net.minecraft.world.item.Item;
-import net.minecraftforge.fml.ModList;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.neoforged.fml.ModList;
+import net.minecraft.core.registries.BuiltInRegistries;
 
 final class ProjectEPrices {
     private ProjectEPrices() {}
@@ -19,7 +19,7 @@ final class ProjectEPrices {
             var proxy = proxyMethod.invoke(null);
             var getValue = proxyMethod.getReturnType().getMethod("getValue", Item.class);
             var values = new HashMap<Item, Long>();
-            for (Item item : ForgeRegistries.ITEMS) {
+            for (Item item : BuiltInRegistries.ITEM) {
                 long emc = (long) getValue.invoke(proxy, item);
                 if (emc > 0) values.put(item, emc);
             }

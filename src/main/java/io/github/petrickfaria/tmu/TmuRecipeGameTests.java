@@ -16,7 +16,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.storage.LevelResource;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraft.core.registries.BuiltInRegistries;
 
 public final class TmuRecipeGameTests {
     private TmuRecipeGameTests() {}
@@ -98,8 +98,8 @@ public final class TmuRecipeGameTests {
                 """);
         var active = new ArrayList<>(original);
         active.add(packId);
-        var id = ForgeRegistries.ITEMS.getKey(Items.PETRIFIED_OAK_SLAB);
-        var iron = ForgeRegistries.ITEMS.getKey(Items.IRON_INGOT);
+        var id = BuiltInRegistries.ITEM.getKey(Items.PETRIFIED_OAK_SLAB);
+        var iron = BuiltInRegistries.ITEM.getKey(Items.IRON_INGOT);
         long initial = Prices.price(id);
         check(Prices.price(iron) == 255 * 16L, "Wrong iron baseline");
         try {
@@ -109,7 +109,7 @@ public final class TmuRecipeGameTests {
             check(Prices.price(id) == 155 * 16L && Prices.unlockPrice(id) == 155 * 16L,
                     "Recipe with a different namespace did not load or reprice on reload");
 
-            var player = test.makeMockServerPlayer(false);
+            var player = TmuTestPlayer.create(test);
             var commands = new CommandDispatcher<CommandSourceStack>();
             TmuPriceCommands.register(commands);
             var operator = player.createCommandSourceStack().withPermission(LevelBasedPermissionSet.GAMEMASTER);

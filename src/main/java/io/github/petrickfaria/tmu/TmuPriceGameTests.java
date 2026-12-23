@@ -20,7 +20,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.permissions.LevelBasedPermissionSet;
 import net.minecraft.server.permissions.PermissionSet;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraft.core.registries.BuiltInRegistries;
 
 public final class TmuPriceGameTests {
     private static final Locale PORTUGUESE = Locale.forLanguageTag("pt-BR");
@@ -32,15 +32,15 @@ public final class TmuPriceGameTests {
         var server = level.getServer();
         var data = TmuPriceData.get(server);
         var before = data.save(new CompoundTag()).getCompoundOrEmpty("Prices");
-        var diamond = ForgeRegistries.ITEMS.getKey(Items.DIAMOND);
-        var unpricedItem = ForgeRegistries.ITEMS.getKey(Items.PETRIFIED_OAK_SLAB);
+        var diamond = BuiltInRegistries.ITEM.getKey(Items.DIAMOND);
+        var unpricedItem = BuiltInRegistries.ITEM.getKey(Items.PETRIFIED_OAK_SLAB);
         var fragment = Tmu.id("fragmentite");
         BlockPos machinePos = new BlockPos(1, 1, 1);
         test.setBlock(machinePos, Tmu.TRANSMUTER.get());
         var machine = (TmuEntity) level.getBlockEntity(test.absolutePos(machinePos));
         var pos = machine.getBlockPos();
-        var admin = test.makeMockServerPlayer(false);
-        var buyer = test.makeMockServerPlayer(false);
+        var admin = TmuTestPlayer.create(test);
+        var buyer = TmuTestPlayer.create(test);
         buyer.setPos(pos.getX() + .5, pos.getY(), pos.getZ() + .5);
         var adminFeedback = new Feedback();
         var buyerFeedback = new Feedback();

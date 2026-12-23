@@ -7,14 +7,14 @@ import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
-import net.minecraftforge.event.entity.player.ItemTooltipEvent;
-import net.minecraftforge.eventbus.api.listener.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.minecraft.core.registries.BuiltInRegistries;
 
-@Mod.EventBusSubscriber(modid = Tmu.ID, value = Dist.CLIENT)
+@EventBusSubscriber(modid = Tmu.ID, value = Dist.CLIENT)
 public final class TmuTooltips {
     private static Map<Identifier, Long> prices;
     private TmuTooltips() {}
@@ -29,7 +29,7 @@ public final class TmuTooltips {
         if (prices == null || event.getItemStack().isEmpty()) return;
         String language = Minecraft.getInstance().getLanguageManager().getSelected();
         ItemStack stack = event.getItemStack();
-        long cost = prices.getOrDefault(ForgeRegistries.ITEMS.getKey(stack.getItem()), 0L);
+        long cost = prices.getOrDefault(BuiltInRegistries.ITEM.getKey(stack.getItem()), 0L);
         PriceTooltip.append(event.getToolTip(), stack, cost, Locale.forLanguageTag(language.replace('_', '-')));
     }
 

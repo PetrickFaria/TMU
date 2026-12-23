@@ -37,7 +37,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.world.item.alchemy.PotionContents;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraft.core.registries.BuiltInRegistries;
 
 public final class TmuGeneratedGameTests {
     private static final BlockPos POS = new BlockPos(2, 1, 2);
@@ -300,7 +300,7 @@ public final class TmuGeneratedGameTests {
         var stored = ItemStack.CODEC.parse(ops, ItemStack.CODEC.encodeStart(ops, stack).getOrThrow()).getOrThrow();
         var copy = stored.split(1);
         var account = new TmuAccount(() -> {});
-        var key = ForgeRegistries.ITEMS.getKey(Items.CHEST);
+        var key = BuiltInRegistries.ITEM.getKey(Items.CHEST);
         long value = Prices.price(key);
         require(stored.is(Items.CHEST) && Prices.generated(stored) && Prices.generated(copy),
                 "Serializing and splitting lost the item ID or provenance");
@@ -328,9 +328,9 @@ public final class TmuGeneratedGameTests {
         var account = new TmuAccount(() -> {});
         ItemStack original = new ItemStack(item, count);
         require(account.deposit(original) && original.isEmpty(), "TMU did not accept original " + item);
-        long cost = Prices.price(ForgeRegistries.ITEMS.getKey(item)) * count;
+        long cost = Prices.price(BuiltInRegistries.ITEM.getKey(item)) * count;
         require(account.balance() == cost, "Original item did not credit full value");
-        int ordered = account.produce(ForgeRegistries.ITEMS.getKey(item), 5);
+        int ordered = account.produce(BuiltInRegistries.ITEM.getKey(item), 5);
         require(ordered == count && account.balance() == 0, "TMU charged incorrectly for " + item);
         var stack = account.output().getItem(0);
         require(stack.is(item) && Prices.generated(stack), "TMU changed the ID or lost the marker for " + item);
@@ -338,7 +338,7 @@ public final class TmuGeneratedGameTests {
     }
 
     private static ServerPlayer player(GameTestHelper test) {
-        var player = test.makeMockServerPlayer(false);
+        var player = TmuTestPlayer.create(test);
         var pos = test.absolutePos(POS.north());
         player.setPos(pos.getX() + .5, pos.getY(), pos.getZ() + .5);
         player.setYRot(0);

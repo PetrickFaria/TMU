@@ -33,8 +33,6 @@ import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.fml.loading.FMLEnvironment;
 
 public final class TmuBlock extends BaseEntityBlock {
     private static final MapCodec<TmuBlock> CODEC = simpleCodec(TmuBlock::new);
@@ -120,6 +118,6 @@ public final class TmuBlock extends BaseEntityBlock {
     @Override public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state,
                                                                            BlockEntityType<T> type) {
         if (!level.isClientSide()) return createTickerHelper(type, Tmu.ENTITY.get(), ArcaneTransformation::tick);
-        return FMLEnvironment.dist == Dist.CLIENT ? createTickerHelper(type, Tmu.ENTITY.get(), CrystalEffects::emit) : null;
+        return createTickerHelper(type, Tmu.ENTITY.get(), CrystalEffects::emit);
     }
 }

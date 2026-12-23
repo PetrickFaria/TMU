@@ -6,5 +6,6 @@ run-gametest/
 *.iml
 run-26.4.1/
 run-1.21.11/
+run-neoforge/
 
 tmu-recipe-prices.tsv

@@ -29,8 +29,9 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.event.PlayLevelSoundEvent;
-import net.minecraftforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.event.PlayLevelSoundEvent;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 
 public final class TmuArcaneGameTests {
     private static final BlockPos TERMINAL = new BlockPos(8, 1, 8);
@@ -157,7 +158,10 @@ public final class TmuArcaneGameTests {
         legacy.getPersistentData().store(ArcaneGolem.CREATOR, UUIDUtil.CODEC, owner);
         var oldSave = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
         check(legacy.save(oldSave), "Could not save the 1.7.0 Arcane Golem fixture");
-        var migrated = (ArcaneGolem) EntityType.loadEntityRecursive(oldSave.buildResult(), level, EntitySpawnReason.LOAD, entity -> entity);
+        var oldTag = oldSave.buildResult();
+        oldTag.put("ForgeData", oldTag.getCompoundOrEmpty("NeoForgeData"));
+        oldTag.remove("NeoForgeData");
+        var migrated = (ArcaneGolem) EntityType.loadEntityRecursive(oldTag, level, EntitySpawnReason.LOAD, entity -> entity);
         check(migrated.getMaxHealth() == 500 && migrated.getHealth() == 185 && !migrated.isNoAi()
                 && migrated.getPersistentData().read(ArcaneGolem.CREATOR, UUIDUtil.CODEC).orElse(null).equals(owner),
                 "The migration did not preserve health percentage, AI or creator");
@@ -203,12 +207,13 @@ public final class TmuArcaneGameTests {
         cow.setNoAi(true);
         check(level.addFreshEntity(cow), "Could not place the bystander");
         var sound = new ThunderHook(test, impact);
-        var soundListener = PlayLevelSoundEvent.AtPosition.BUS.addListener(sound::sound);
+        Consumer<PlayLevelSoundEvent.AtPosition> soundListener = sound::sound;
+        NeoForge.EVENT_BUS.addListener(soundListener);
         try {
             ArcaneTransformation.convertNearby(level, terminal);
             ArcaneTransformation.convertNearby(level, terminal);
         } finally {
-            PlayLevelSoundEvent.AtPosition.BUS.removeListener(soundListener);
+            NeoForge.EVENT_BUS.unregister(soundListener);
         }
         check(sound.calls == 1 && source.isRemoved(), "Transformation did not play exactly one vanilla thunder sound");
         var packet = new Packets.ArcaneStrike(level.dimension().identifier(), 123, impact, 42);
@@ -267,22 +272,28 @@ public final class TmuArcaneGameTests {
         setBalance(wallet, COST);
         var left = taggedGolem(test, Vec3.atCenterOf(terminal).add(-1, 0, -3), owner);
         var right = taggedGolem(test, Vec3.atCenterOf(terminal).add(1, 0, -3), owner);
-        var rejection = EntityJoinLevelEvent.BUS.addListener(event -> event.getEntity() instanceof ArcaneGolem golem
-                && owner.equals(golem.getPersistentData().read(ArcaneGolem.CREATOR, UUIDUtil.CODEC).orElse(null)));
+        Consumer<EntityJoinLevelEvent> rejection = event -> {
+            if (event.getEntity() instanceof ArcaneGolem golem
+                    && owner.equals(golem.getPersistentData().read(ArcaneGolem.CREATOR, UUIDUtil.CODEC).orElse(null))) {
+                event.setCanceled(true);
+            }
+        };
+        NeoForge.EVENT_BUS.addListener(rejection);
         try {
             ArcaneTransformation.convertNearby(level, terminal);
         } finally {
-            EntityJoinLevelEvent.BUS.removeListener(rejection);
+            NeoForge.EVENT_BUS.unregister(rejection);
         }
         check(wallet.balance() == COST && left.isAlive() && right.isAlive() && arcaneCount(test, terminal) == 0,
                 "A cancelled spawn consumed TMU or the original iron golem");
 
         var nested = new SpawnHook(owner, event -> ArcaneTransformation.convertNearby(level, otherTerminal));
-        var nestedListener = EntityJoinLevelEvent.BUS.addListener(nested::joined);
+        Consumer<EntityJoinLevelEvent> nestedListener = nested::joined;
+        NeoForge.EVENT_BUS.addListener(nestedListener);
         try {
             ArcaneTransformation.convertNearby(level, terminal);
         } finally {
-            EntityJoinLevelEvent.BUS.removeListener(nestedListener);
+            NeoForge.EVENT_BUS.unregister(nestedListener);
         }
         check(nested.calls == 1 && wallet.balance() == 0 && left.isAlive() != right.isAlive()
                 && arcaneCount(test, terminal) == 1, "A second terminal spent money already reserved by the first");
@@ -292,7 +303,7 @@ public final class TmuArcaneGameTests {
     public static void onlyManualPumpkinPlacementIdentifiesTheCreator(GameTestHelper test) {
         var level = test.getLevel();
         var terminal = terminal(test, TERMINAL);
-        var owner = test.makeMockServerPlayer(false);
+        var owner = TmuTestPlayer.create(test);
         var feet = new BlockPos(6, 1, 4);
         var head = frame(test, feet);
         owner.setPos(head.getX(), head.getY() - 1, head.getZ() - 2);

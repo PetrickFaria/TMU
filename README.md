@@ -1,10 +1,10 @@
 # Transmutação Universal
 
-Mod 1.21.11-1.0.0 para **Minecraft Java 1.21.11**, **Forge 61.2.6** e **Java 21**. As versões anteriores continuam disponíveis para [Minecraft 1.19.2](https://github.com/PetrickFaria/TMU/releases/tag/v1.9.0) e [Minecraft 26.4.1](https://github.com/PetrickFaria/TMU/releases/tag/v26.4.1-1.1.0).
+Mod 1.21.11-neoforge-1.0.0 para **Minecraft Java 1.21.11**, **NeoForge 21.11.48** e **Java 21**. As versões Forge estão disponíveis para [1.19.2](https://github.com/PetrickFaria/TMU/releases/tag/v1.9.0), [1.21.11](https://github.com/PetrickFaria/TMU/releases/tag/v1.21.11-1.0.0) e [26.4.1](https://github.com/PetrickFaria/TMU/releases/tag/v26.4.1-1.1.0).
 
 ## Instalação e uso
 
-Coloque `tmu-1.21.11-1.0.0.jar` em `mods/` no cliente e no servidor Forge. O ProjectE é opcional. Quando instalado no servidor, o TMU também usa o EMC de itens registrados que ainda precisam de uma referência.
+Coloque `tmu-1.21.11-neoforge-1.0.0.jar` em `mods/` no cliente e no servidor NeoForge. O ProjectE é opcional. Quando instalado no servidor, o TMU também usa o EMC de itens registrados que ainda precisam de uma referência.
 
 Monte o TMU com quatro blocos de obsidiana, duas barras de ouro, dois pós de redstone e um fragmento de ametista na seguinte configuração.
 
@@ -39,13 +39,13 @@ A conta e o registro de cada transferência ficam juntos no arquivo `data/tmu/tm
 ## Economia provisória
 
 - A [tabela de referência inicial](src/main/resources/tmu/emc.json) usa `defaults.json` e `metals.json` do [ProjectE para Minecraft 1.19.2](https://github.com/sinkillerj/ProjectE/tree/97d51a5a675d46c2106682de21c3a364d14e6a6c/src/datagen/generated/data/projecte/pe_custom_conversions). A [tabela complementar](src/main/resources/tmu/projecte-vanilla.json) registra o EMC dos itens vanilla na API do [ProjectE PE1.1.0 para Forge 1.19.2](https://www.curseforge.com/minecraft/mc-mods/projecte/files/4860858), com a [licença MIT](src/main/resources/tmu/PROJECTE-LICENSE.txt).
-- A ordem de prioridade é preço administrativo, preço especial do TMU, tabela de referência e preço por receita. A referência inclui o ProjectE instalado e a tabela complementar vanilla.
+- A ordem de prioridade é preço administrativo, preço especial do TMU, tabela de referência e preço por receita. A referência inclui o ProjectE instalado, as tags comuns `c:` do NeoForge e a tabela complementar vanilla.
 - O TMU calcula preços de receitas de qualquer namespace. Soma os custos dos ingredientes consumidos, divide pela quantidade produzida e usa a receita válida mais barata. Em cada ingrediente alternativo, usa a opção precificada mais barata e ignora as opções sem preço.
 - A precisão é mantida no cálculo em cadeia. O preço final é inteiro abaixo de 10 TMU e, a partir de 10, usa o múltiplo de 5 mais próximo, com empate para cima. Quando esse arredondamento permitiria recuperar mais TMU do que custam os insumos, o TMU usa o maior preço permitido que cubra essa conversão sem lucro. Se não houver valor positivo seguro, a receita fica sem preço. Os preços de referência em quartos de TMU são preservados.
 - São aceitas receitas padrão de bancada, forno, alto-forno, defumador, fogueira e cortador de pedra. Receitas de máquinas personalizadas podem fornecer um custo determinístico por meio de `io.github.petrickfaria.tmu.RecipeCostProvider`. Receitas de consumo incerto, com recipientes retornáveis, coprodutos ou saídas variáveis não são usadas.
-- O arquivo `tmu-recipe-prices.tsv` no diretório do servidor lista o estado de cada receita, o preço da saída quando disponível e os itens elegíveis que ficaram sem cotação. O GameTest gera a planilha `run-1.21.11/game-test/economia-tmu.tsv` para conferir preços, tooltips e depósitos.
+- O arquivo `tmu-recipe-prices.tsv` no diretório do servidor lista o estado de cada receita, o preço da saída quando disponível e os itens elegíveis que ficaram sem cotação. O GameTest gera a planilha `run-neoforge/game-test/economia-tmu.tsv` para conferir preços, tooltips e depósitos.
 
-- O tooltip mostra o preço unitário e, a partir de duas unidades, o valor total da pilha. Para ferramentas com desgaste, o retorno é proporcional à durabilidade restante e arredondado para baixo ao quarto de TMU. Itens com encantamentos, dados personalizados ou capacidades Forge serializadas permanecem na pilha. Baldes cheios e mapas preenchidos mantêm a proteção contra perda de conteúdo. O preço-base é vinculado ao ID do item.
+- O tooltip mostra o preço unitário e, a partir de duas unidades, o valor total da pilha. Para ferramentas com desgaste, o retorno é proporcional à durabilidade restante e arredondado para baixo ao quarto de TMU. Itens com encantamentos, dados personalizados ou capacidades de armazenamento do NeoForge permanecem na pilha. Baldes cheios e mapas preenchidos mantêm a proteção contra perda de conteúdo. O preço-base é vinculado ao ID do item.
 - O Bloco de Grama usa a conversão do ProjectE de duas Terras. O Ferro Bruto usa a equivalência de sua receita vanilla de fundição, uma unidade para uma barra, sem o custo do combustível.
 - Itens produzidos custam 100% e devolvem 75% quando a pilha marcada é depositada no TMU. O retorno exato da pilha entra no saldo acumulado e o total é arredondado ao inteiro mais próximo, com empate para cima. Quatro itens de 10 TMU devolvem 30 TMU em uma pilha ou em depósitos separados. O tooltip mostra também o retorno unitário e o retorno total da pilha marcada. A conta guarda o saldo exato em dezesseis avos de TMU, inclusive ao reiniciar o mundo, e aplica o preço exato às compras. Os valores-base da planilha de auditoria continuam exatos.
 - A marca de procedência persiste em cópias, ao dividir pilhas e ao salvar o inventário. Itens marcados podem ser usados nas mesmas interações e receitas dos equivalentes vanilla. Quando o jogo consome a pilha e cria outra, como ao fabricar ou recolher um bloco quebrado, a marca não é transferida ao novo item.
@@ -64,7 +64,7 @@ Um datapack ainda pode substituir referências em `data/tmu/prices.json` com um 
 
 ## Levar dados da versão 1.19.2
 
-Abra uma cópia do mundo de Minecraft 1.19.2 no Forge 61.2.6 para testar a atualização. O TMU mantém os IDs de registro e lê as contas e os preços personalizados em `data/tmu_players.dat` e `data/tmu_prices.dat`. O conversor do Minecraft atualiza os itens guardados nos slots de saída e a chave `tmu_generated` passa a integrar o componente `minecraft:custom_data`. Em um mundo 1.21.11, o TMU também pode importar arquivos com os mesmos nomes a partir de `data/tmu/` caso ainda não existam os dados locais. Essa importação cobre os dados do mod. O downgrade de um mundo inteiro criado no Minecraft 26.4.1 não é suportado.
+Abra uma cópia do mundo Forge da 1.19.2 ou da 1.21.11 no NeoForge 21.11.48 para testar a atualização. O TMU mantém os IDs de registro e lê as contas e os preços personalizados em `data/tmu_players.dat` e `data/tmu_prices.dat`. O conversor do Minecraft atualiza os itens guardados nos slots de saída e a chave `tmu_generated` passa a integrar o componente `minecraft:custom_data`. Em um mundo 1.21.11, o TMU também pode importar arquivos com os mesmos nomes a partir de `data/tmu/` caso ainda não existam os dados locais. Essa importação cobre os dados do mod. O downgrade de um mundo inteiro criado no Minecraft 26.4.1 não é suportado.
 
 ## Desenvolvimento
 
@@ -76,4 +76,4 @@ Use o checkout existente e execute com Java 21.
 ./gradlew runClient
 ```
 
-O JAR fica em `build/libs/tmu-1.21.11-1.0.0.jar`. O workflow do GitHub Actions compila, roda os GameTests e publica o JAR como artefato do commit e como download direto na release da tag.
+O JAR fica em `build/libs/tmu-1.21.11-neoforge-1.0.0.jar`. O workflow do GitHub Actions compila, roda os GameTests e publica o JAR como artefato do commit e como download direto na release da tag.

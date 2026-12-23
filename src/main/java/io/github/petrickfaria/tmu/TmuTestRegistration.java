@@ -3,13 +3,13 @@ package io.github.petrickfaria.tmu;
 import java.util.function.Consumer;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraftforge.registries.DeferredRegister;
-import net.minecraftforge.eventbus.api.bus.BusGroup;
+import net.neoforged.neoforge.registries.DeferredRegister;
+import net.neoforged.bus.api.IEventBus;
 
 final class TmuTestRegistration {
     private TmuTestRegistration() {}
 
-    static void register(BusGroup bus) {
+    static void register(IEventBus bus) {
         var tests = DeferredRegister.create(Registries.TEST_FUNCTION, Tmu.ID);
         register(tests, "arcane_textures_cover_every_model_face", TmuArcaneGameTests::arcaneTexturesCoverEveryModelFace);
         register(tests, "exact_golem_charge_and_committed_state", TmuArcaneGameTests::exactGolemChargeAndCommittedState);

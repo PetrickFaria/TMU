@@ -22,7 +22,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraft.core.registries.BuiltInRegistries;
 
 final class TmuAccount {
     static final int OUTPUTS = 5;
@@ -132,7 +132,7 @@ final class TmuAccount {
         if (!canDeposit(stack)) return false;
         long before = wholeBalance();
         balance += Prices.redemption(stack) * stack.getCount();
-        if (!paidDiscovery) discoveries.add(ForgeRegistries.ITEMS.getKey(stack.getItem()));
+        if (!paidDiscovery) discoveries.add(BuiltInRegistries.ITEM.getKey(stack.getItem()));
         stack.setCount(0);
         settled(before);
         return true;
@@ -176,7 +176,7 @@ final class TmuAccount {
     }
 
     static ItemStack generatedStack(Identifier id) {
-        var item = ForgeRegistries.ITEMS.getValue(id);
+        var item = BuiltInRegistries.ITEM.getValue(id);
         if (item == null || Prices.restrictedItem(item)) return ItemStack.EMPTY;
         ItemStack stack = new ItemStack(item);
         if (!stack.isEmpty()) Prices.markGenerated(stack);
