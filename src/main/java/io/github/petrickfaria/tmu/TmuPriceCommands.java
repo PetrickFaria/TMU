@@ -7,7 +7,7 @@ import java.math.BigDecimal;
 import java.util.Locale;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.arguments.StringArgument;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
@@ -31,8 +31,8 @@ final class TmuPriceCommands {
                 .then(Commands.literal("get").executes(context -> get(context.getSource())))
                 .then(Commands.literal("reset").executes(context -> reset(context.getSource())))
                 .then(Commands.literal("set")
-                        .then(Commands.argument("valor", StringArgument.word())
-                                .executes(context -> set(context.getSource(), StringArgument.getString(context, "valor"))))));
+                        .then(Commands.argument("valor", StringArgumentType.word())
+                                .executes(context -> set(context.getSource(), StringArgumentType.getString(context, "valor"))))));
     }
 
     private static int set(CommandSourceStack source, String amount) throws CommandSyntaxException {

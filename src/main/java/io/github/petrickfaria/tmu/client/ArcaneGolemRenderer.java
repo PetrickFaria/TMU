@@ -5,11 +5,11 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.state.IronGolemRenderState;
-import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.client.renderer.state.CameraRenderState;
 import net.minecraft.world.phys.AABB;
 import io.github.petrickfaria.tmu.ArcaneGolem;
 import io.github.petrickfaria.tmu.Tmu;
-import net.minecraft.util.LightCoordsUtil;
+import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
@@ -44,9 +44,9 @@ final class ArcaneGolemRenderer extends MobRenderer<ArcaneGolem, IronGolemRender
         ((State) state).strike = ArcaneBoltRenderer.visual(golem.getId(), partialTick);
     }
 
-    @Override protected AABB getBoundingBoxForCulling(ArcaneGolem golem, float partialTick) {
-        var box = super.getBoundingBoxForCulling(golem, partialTick);
-        return ArcaneBoltRenderer.visual(golem.getId(), partialTick) == null ? box : box.expandTowards(0, 11, 0);
+    @Override protected AABB getBoundingBoxForCulling(ArcaneGolem golem) {
+        var box = super.getBoundingBoxForCulling(golem);
+        return ArcaneBoltRenderer.active(golem.getId()) ? box.expandTowards(0, 11, 0) : box;
     }
 
     @Override public void submit(IronGolemRenderState state, PoseStack pose, SubmitNodeCollector collector,
@@ -63,7 +63,7 @@ final class ArcaneGolemRenderer extends MobRenderer<ArcaneGolem, IronGolemRender
     private static void ring(PoseStack pose, SubmitNodeCollector collector, float y, float r, float angle, float alpha) {
         pose.pushPose();
         pose.translate(0, y, 0);
-        pose.rotateDegrees(Axis.YP, angle);
+        pose.mulPose(Axis.YP.rotationDegrees(angle));
         collector.submitCustomGeometry(pose, AURA, (face, buffer) -> {
             vertex(buffer, face, -r, -r, 0, 0, alpha);
             vertex(buffer, face, -r, r, 0, 1, alpha);
@@ -75,7 +75,7 @@ final class ArcaneGolemRenderer extends MobRenderer<ArcaneGolem, IronGolemRender
 
     private static void vertex(VertexConsumer buffer, PoseStack.Pose pose, float x, float z, float u, float v, float alpha) {
         buffer.addVertex(pose, x, 0, z).setColor(1f, 1f, 1f, alpha).setUv(u, v)
-                .setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightCoordsUtil.FULL_BRIGHT)
+                .setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightTexture.FULL_BRIGHT)
                 .setNormal(pose, 0, 1, 0);
     }
 }

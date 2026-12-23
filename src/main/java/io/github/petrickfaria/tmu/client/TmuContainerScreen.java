@@ -1,7 +1,7 @@
 package io.github.petrickfaria.tmu.client;
 
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.GuiPipeline;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.RenderPipelines;
 import io.github.petrickfaria.tmu.Packets;
 import io.github.petrickfaria.tmu.Prices;
 import io.github.petrickfaria.tmu.Tmu;
@@ -27,7 +27,9 @@ abstract class TmuContainerScreen extends AbstractContainerScreen<TmuMenu> {
     protected Locale locale;
 
     TmuContainerScreen(TmuMenu menu, Inventory inventory, Component title, String texture) {
-        super(menu, inventory, title, TmuMenu.WIDTH, TmuMenu.HEIGHT);
+        super(menu, inventory, title);
+        imageWidth = TmuMenu.WIDTH;
+        imageHeight = TmuMenu.HEIGHT;
         this.inventory = inventory;
         this.panel = Tmu.id("textures/gui/" + texture + ".png");
     }
@@ -39,7 +41,7 @@ abstract class TmuContainerScreen extends AbstractContainerScreen<TmuMenu> {
 
     protected void changeView(TmuContainerScreen next) {
         changingView = true;
-        minecraft.gui.setScreen(next);
+        minecraft.setScreen(next);
         changingView = false;
     }
 
@@ -47,16 +49,20 @@ abstract class TmuContainerScreen extends AbstractContainerScreen<TmuMenu> {
         if (!changingView) super.removed();
     }
 
-    @Override public void extractBackground(GuiGraphicsExtractor graphics) {
-        super.extractBackground(graphics);
-        graphics.blit(GuiPipeline.TEXTURED, panel, leftPos, topPos, 0, 0, imageWidth, imageHeight, imageWidth, imageHeight);
+    @Override public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        super.render(graphics, mouseX, mouseY, partialTick);
+        renderTooltip(graphics, mouseX, mouseY);
     }
 
-    @Override protected void extractLabels(GuiGraphicsExtractor graphics) {
+    @Override protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
+        graphics.blit(RenderPipelines.GUI_TEXTURED, panel, leftPos, topPos, 0, 0, imageWidth, imageHeight, imageWidth, imageHeight);
+    }
+
+    @Override protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
         fit(graphics, title, imageWidth / 2, 13, imageWidth - 32, 1, CREAM, true);
     }
 
-    protected void fit(GuiGraphicsExtractor graphics, Component text, int x, int y,
+    protected void fit(GuiGraphics graphics, Component text, int x, int y,
                        int maxWidth, float maxScale, int color, boolean centered) {
         int actualWidth = font.width(text);
         float scale = Math.min(maxScale, maxWidth / (float) Math.max(1, actualWidth));
@@ -64,7 +70,7 @@ abstract class TmuContainerScreen extends AbstractContainerScreen<TmuMenu> {
         pose.pushMatrix();
         pose.translate(x - (centered ? actualWidth * scale / 2f : 0), y);
         pose.scale(scale);
-        graphics.text(font, text, 0, 0, color);
+        graphics.drawString(font, text, 0, 0, color, false);
         pose.popMatrix();
     }
 
@@ -88,13 +94,13 @@ abstract class TmuContainerScreen extends AbstractContainerScreen<TmuMenu> {
         return item == null ? ItemStack.EMPTY : new ItemStack(item);
     }
 
-    protected void icon(GuiGraphicsExtractor graphics, ItemStack stack, int left, int top, int size) {
+    protected void icon(GuiGraphics graphics, ItemStack stack, int left, int top, int size) {
         if (stack.isEmpty()) return;
         var pose = graphics.pose();
         pose.pushMatrix();
         pose.translate(left, top);
         pose.scale(size / 16f);
-        graphics.fakeItem(stack, 0, 0);
+        graphics.renderFakeItem(stack, 0, 0);
         pose.popMatrix();
     }
 
@@ -119,7 +125,7 @@ abstract class TmuContainerScreen extends AbstractContainerScreen<TmuMenu> {
 
         void show(boolean shown) { visible = shown; active = shown; }
 
-        @Override public void extractContents(GuiGraphicsExtractor graphics) {
+        @Override public void renderContents(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
             drawFace(graphics);
             fit(graphics, getMessage(), getX() + getWidth() / 2, getY() + Math.round((getHeight() - font.lineHeight * .9f) / 2), getWidth() - 7,
                     .9f, active ? CREAM : 0xffa797b1, true);
@@ -128,16 +134,16 @@ abstract class TmuContainerScreen extends AbstractContainerScreen<TmuMenu> {
         protected boolean isFavorite() { return false; }
         protected boolean isDimmed() { return false; }
 
-        protected void drawFace(GuiGraphicsExtractor graphics) {
-            int row = !active || isDimmed() ? 54 : selected.getAsBoolean() ? 18 : isHighlighted() || accent ? 36 : 0;
+        protected void drawFace(GuiGraphics graphics) {
+            int row = !active || isDimmed() ? 54 : selected.getAsBoolean() ? 18 : isHoveredOrFocused() || accent ? 36 : 0;
             if (active && isFavorite()) row = selected.getAsBoolean() ? 90 : 72;
             int x = getX(), y = getY(), height = getHeight();
-            graphics.blit(GuiPipeline.TEXTURED, BUTTONS, x, y, 0, row, 5, height, 5, 18, 24, 108);
-            graphics.blit(GuiPipeline.TEXTURED, BUTTONS, x + 5, y, 5, row, getWidth() - 10, height, 14, 18, 24, 108);
-            graphics.blit(GuiPipeline.TEXTURED, BUTTONS, x + getWidth() - 5, y, 19, row, 5, height, 5, 18, 24, 108);
+            graphics.blit(RenderPipelines.GUI_TEXTURED, BUTTONS, x, y, 0, row, 5, height, 5, 18, 24, 108);
+            graphics.blit(RenderPipelines.GUI_TEXTURED, BUTTONS, x + 5, y, 5, row, getWidth() - 10, height, 14, 18, 24, 108);
+            graphics.blit(RenderPipelines.GUI_TEXTURED, BUTTONS, x + getWidth() - 5, y, 19, row, 5, height, 5, 18, 24, 108);
         }
 
-        void tooltipAt(GuiGraphicsExtractor graphics, int x, int y) {
+        void tooltipAt(GuiGraphics graphics, int x, int y) {
             if (tooltipKey != null && isMouseOver(x, y)) {
                 graphics.setTooltipForNextFrame(font, Component.translatable(tooltipKey), x, y);
             }

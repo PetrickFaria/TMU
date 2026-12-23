@@ -1,7 +1,7 @@
 package io.github.petrickfaria.tmu.client;
 
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.GuiPipeline;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.RenderPipelines;
 import io.github.petrickfaria.tmu.BalanceCycle;
 import io.github.petrickfaria.tmu.Packets;
 import io.github.petrickfaria.tmu.Tmu;
@@ -36,8 +36,8 @@ public final class TmuScreen extends TmuContainerScreen {
         super.init();
         addRenderableWidget(new PanelButton(87, 55, 120, 36,
                 Component.translatable("screen.tmu.choose"), this::openCatalog, () -> false, true) {
-            @Override public void extractContents(GuiGraphicsExtractor graphics) {
-                if (isHighlighted()) graphics.fill(getX() + 6, getY() + 4, getX() + getWidth() - 6, getY() + getHeight() - 4, 0x315c1a8f);
+            @Override public void renderContents(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+                if (isHoveredOrFocused()) graphics.fill(getX() + 6, getY() + 4, getX() + getWidth() - 6, getY() + getHeight() - 4, 0x315c1a8f);
             }
         });
         quantities.clear();
@@ -66,8 +66,8 @@ public final class TmuScreen extends TmuContainerScreen {
         quantities.forEach(button -> button.active = entry != null && menu.balance() >= entry.cost());
     }
 
-    @Override protected void extractLabels(GuiGraphicsExtractor graphics) {
-        super.extractLabels(graphics);
+    @Override protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
+        super.renderLabels(graphics, mouseX, mouseY);
         balanceBar(graphics);
         flowArrows(graphics);
         fit(graphics, playerInventoryTitle, 26, 151, 100, .8f, CREAM, false);
@@ -87,7 +87,7 @@ public final class TmuScreen extends TmuContainerScreen {
         fit(graphics, Component.translatable("screen.tmu.choose"), 123, 80, 77, .73f, LILAC, false);
     }
 
-    private void balanceBar(GuiGraphicsExtractor graphics) {
+    private void balanceBar(GuiGraphics graphics) {
         long balance = menu.balance();
         long now = Util.getMillis();
         float target = BalanceCycle.fill(balance);
@@ -111,7 +111,7 @@ public final class TmuScreen extends TmuContainerScreen {
         plaque(graphics);
     }
 
-    private void plaque(GuiGraphicsExtractor graphics) {
+    private void plaque(GuiGraphics graphics) {
         Component amount = price(menu.balance());
         int width = Math.max(74, Math.min(142, (int) Math.ceil(font.width(amount) * BALANCE_SCALE) + 10));
         int center = BAR_X + BAR_WIDTH / 2;
@@ -124,12 +124,12 @@ public final class TmuScreen extends TmuContainerScreen {
         fit(graphics, amount, center, top + 2, width - 10, BALANCE_SCALE, GOLD, true);
     }
 
-    private void flowArrows(GuiGraphicsExtractor graphics) {
+    private void flowArrows(GuiGraphics graphics) {
         int middle = (INPUT_PANEL_RIGHT + OUTPUT_PANEL_LEFT) / 2;
         int leftCenter = (INPUT_PANEL_RIGHT + middle) / 2;
         int rightCenter = (middle + OUTPUT_PANEL_LEFT) / 2;
         int y = TmuMenu.MACHINE_Y + 8 - ARROW_SIZE / 2;
-        graphics.blit(GuiPipeline.TEXTURED, FLOW_ARROW, leftCenter - ARROW_SIZE / 2, y, 0, 0, ARROW_SIZE, ARROW_SIZE, ARROW_SIZE, ARROW_SIZE);
-        graphics.blit(GuiPipeline.TEXTURED, FLOW_ARROW, rightCenter - ARROW_SIZE / 2, y, 0, 0, ARROW_SIZE, ARROW_SIZE, ARROW_SIZE, ARROW_SIZE);
+        graphics.blit(RenderPipelines.GUI_TEXTURED, FLOW_ARROW, leftCenter - ARROW_SIZE / 2, y, 0, 0, ARROW_SIZE, ARROW_SIZE, ARROW_SIZE, ARROW_SIZE);
+        graphics.blit(RenderPipelines.GUI_TEXTURED, FLOW_ARROW, rightCenter - ARROW_SIZE / 2, y, 0, 0, ARROW_SIZE, ARROW_SIZE, ARROW_SIZE, ARROW_SIZE);
     }
 }

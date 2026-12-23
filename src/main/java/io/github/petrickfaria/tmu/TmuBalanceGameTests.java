@@ -10,7 +10,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
-import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
@@ -74,10 +74,10 @@ public final class TmuBalanceGameTests {
         for (int i = 0; i < balances.length; i++) {
             if (i % 2 == 0) {
                 main.setCarried(stack.split(1));
-                main.clicked(0, 0, ContainerInput.PICKUP, player);
+                main.clicked(0, 0, ClickType.PICKUP, player);
             } else {
                 player.getInventory().setItem(9, stack.split(1));
-                alternate.clicked(TmuMenu.PLAYER_START, 0, ContainerInput.QUICK_MOVE, player);
+                alternate.clicked(TmuMenu.PLAYER_START, 0, ClickType.QUICK_MOVE, player);
             }
             check(account.wholeBalance() == balances[i], "Split returns diverged between two terminals");
         }

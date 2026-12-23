@@ -1,5 +1,5 @@
 modLoader="javafml"
-loaderVersion="[68,69)"
+loaderVersion="[61,62)"
 license="All Rights Reserved"
 [[mods]]
 modId="tmu"
@@ -9,12 +9,12 @@ description='''Transforme itens descobertos em saldo TMU e use-o para reconstru√
 [[dependencies.tmu]]
 modId="forge"
 mandatory=true
-versionRange="[68.0.1,68.1)"
+versionRange="[61.2.6,61.3)"
 ordering="NONE"
 side="BOTH"
 [[dependencies.tmu]]
 modId="minecraft"
 mandatory=true
-versionRange="[26.4.1]"
+versionRange="[1.21.11]"
 ordering="NONE"
 side="BOTH"

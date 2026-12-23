@@ -54,6 +54,8 @@ public final class ArcaneBoltRenderer {
         BOLTS.values().removeIf(bolt -> bolt.level() != level || level.getGameTime() - bolt.start() >= LIFETIME);
     }
 
+    static boolean active(int entityId) { return BOLTS.containsKey(entityId); }
+
     static Visual visual(int entityId, float partialTick) {
         var bolt = BOLTS.get(entityId);
         if (bolt == null) return null;

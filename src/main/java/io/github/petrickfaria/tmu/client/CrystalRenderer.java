@@ -7,12 +7,12 @@ import net.minecraft.core.Direction;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
-import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.client.renderer.state.CameraRenderState;
 import net.minecraft.world.phys.Vec3;
 import io.github.petrickfaria.tmu.Tmu;
 import io.github.petrickfaria.tmu.TmuEntity;
 import io.github.petrickfaria.tmu.TmuBlock;
-import net.minecraft.util.LightCoordsUtil;
+import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
@@ -43,15 +43,15 @@ final class CrystalRenderer implements BlockEntityRenderer<TmuEntity, CrystalRen
 
     @Override public void submit(State state, PoseStack pose, SubmitNodeCollector collector, CameraRenderState camera) {
         collector.submitCustomGeometry(pose, RenderTypes.eyes(GLOW), (base, glow) -> {
-            vertex(glow, base, .18f, .719f, .18f, 0, 0, 0, 1, 0, LightCoordsUtil.FULL_BRIGHT);
-            vertex(glow, base, .18f, .719f, .82f, 0, 1, 0, 1, 0, LightCoordsUtil.FULL_BRIGHT);
-            vertex(glow, base, .82f, .719f, .82f, 1, 1, 0, 1, 0, LightCoordsUtil.FULL_BRIGHT);
-            vertex(glow, base, .82f, .719f, .18f, 1, 0, 0, 1, 0, LightCoordsUtil.FULL_BRIGHT);
+            vertex(glow, base, .18f, .719f, .18f, 0, 0, 0, 1, 0, LightTexture.FULL_BRIGHT);
+            vertex(glow, base, .18f, .719f, .82f, 0, 1, 0, 1, 0, LightTexture.FULL_BRIGHT);
+            vertex(glow, base, .82f, .719f, .82f, 1, 1, 0, 1, 0, LightTexture.FULL_BRIGHT);
+            vertex(glow, base, .82f, .719f, .18f, 1, 0, 0, 1, 0, LightTexture.FULL_BRIGHT);
         });
 
         pose.pushPose();
         pose.translate(.5, 0, .5);
-        pose.rotateDegrees(Axis.YP, 180 - state.facing.toYRot());
+        pose.mulPose(Axis.YP.rotationDegrees(180 - state.facing.toYRot()));
         pose.translate(-.5, 0, -.5);
         collector.submitCustomGeometry(pose, RenderTypes.eyes(FRONT_GLOW), (facing, front) ->
                 sideGlow(front, facing, .972f, .027f, .028f, .027f, 0, -1));
@@ -65,7 +65,7 @@ final class CrystalRenderer implements BlockEntityRenderer<TmuEntity, CrystalRen
 
         pose.pushPose();
         pose.translate(.5, 1.2, .5);
-        pose.rotateDegrees(Axis.YP, state.angle);
+        pose.mulPose(Axis.YP.rotationDegrees(state.angle));
         // The texture supplies the shading. The emissive pass keeps it independent of world lighting.
         collector.submitCustomGeometry(pose, RenderTypes.eyes(CRYSTAL), this::crystal);
         pose.popPose();
@@ -92,10 +92,10 @@ final class CrystalRenderer implements BlockEntityRenderer<TmuEntity, CrystalRen
 
     private void sideGlow(VertexConsumer buffer, PoseStack.Pose pose, float x1, float z1,
                           float x2, float z2, float nx, float nz) {
-        vertex(buffer, pose, x1, .625f, z1, .028f, .375f, nx, 0, nz, LightCoordsUtil.FULL_BRIGHT);
-        vertex(buffer, pose, x1, .125f, z1, .028f, .875f, nx, 0, nz, LightCoordsUtil.FULL_BRIGHT);
-        vertex(buffer, pose, x2, .125f, z2, .972f, .875f, nx, 0, nz, LightCoordsUtil.FULL_BRIGHT);
-        vertex(buffer, pose, x2, .625f, z2, .972f, .375f, nx, 0, nz, LightCoordsUtil.FULL_BRIGHT);
+        vertex(buffer, pose, x1, .625f, z1, .028f, .375f, nx, 0, nz, LightTexture.FULL_BRIGHT);
+        vertex(buffer, pose, x1, .125f, z1, .028f, .875f, nx, 0, nz, LightTexture.FULL_BRIGHT);
+        vertex(buffer, pose, x2, .125f, z2, .972f, .875f, nx, 0, nz, LightTexture.FULL_BRIGHT);
+        vertex(buffer, pose, x2, .625f, z2, .972f, .375f, nx, 0, nz, LightTexture.FULL_BRIGHT);
     }
 
     private void vertex(VertexConsumer buffer, PoseStack.Pose pose, float x, float y, float z,
@@ -107,7 +107,7 @@ final class CrystalRenderer implements BlockEntityRenderer<TmuEntity, CrystalRen
     private void crystalVertex(VertexConsumer buffer, PoseStack.Pose pose, float x, float y, float z,
                                float u, float v, float nx, float ny, float nz) {
         buffer.addVertex(pose, x, y, z).setColor(255, 255, 232, 255).setUv(u, v)
-                .setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightCoordsUtil.FULL_BRIGHT)
+                .setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightTexture.FULL_BRIGHT)
                 .setNormal(pose, nx, ny, nz);
     }
 }

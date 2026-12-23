@@ -19,7 +19,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.saveddata.SavedData;
 
 final class TmuPlayerData extends SavedData {
-    private static final SavedDataType<TmuPlayerData> TYPE = new SavedDataType<>(Tmu.id("tmu_players"),
+    private static final SavedDataType<TmuPlayerData> TYPE = new SavedDataType<>("tmu_players",
             TmuPlayerData::new, CompoundTag.CODEC.xmap(TmuPlayerData::pending, data -> data.save(new CompoundTag())), null);
     private MinecraftServer server;
     private CompoundTag pending;

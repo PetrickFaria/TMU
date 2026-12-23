@@ -11,7 +11,7 @@ import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
@@ -48,7 +48,7 @@ public final class TmuMenu extends AbstractContainerMenu {
         this.machine = machine;
         account = machine == null ? null : machine.openAccount(owner);
         this.pos = pos;
-        addSlot(new Slot(input, 0, INPUT_X, MACHINE_Y, Slot.Section.INPUT) {
+        addSlot(new Slot(input, 0, INPUT_X, MACHINE_Y) {
             @Override public boolean isActive() { return !catalogOpen; }
             @Override public boolean mayPlace(ItemStack stack) {
                 return !catalogOpen && (account == null || account.canDeposit(stack));
@@ -56,7 +56,7 @@ public final class TmuMenu extends AbstractContainerMenu {
         });
         var output = account == null ? new SimpleContainer(TmuAccount.OUTPUTS) : account.output();
         for (int slot = 0; slot < TmuAccount.OUTPUTS; slot++) {
-            addSlot(new Slot(output, slot, OUTPUT_X + slot * OUTPUT_SPACING, MACHINE_Y, Slot.Section.RESULT) {
+            addSlot(new Slot(output, slot, OUTPUT_X + slot * OUTPUT_SPACING, MACHINE_Y) {
                 @Override public boolean isActive() { return !catalogOpen; }
                 @Override public boolean mayPickup(Player player) { return !catalogOpen; }
                 @Override public boolean mayPlace(ItemStack stack) { return false; }
@@ -64,11 +64,11 @@ public final class TmuMenu extends AbstractContainerMenu {
         }
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
-                addSlot(new Slot(inventory, 9 + row * 9 + col, INVENTORY_X + col * 18, INVENTORY_Y + row * 18, Slot.Section.INVENTORY));
+                addSlot(new Slot(inventory, 9 + row * 9 + col, INVENTORY_X + col * 18, INVENTORY_Y + row * 18));
             }
         }
         for (int col = 0; col < 9; col++) {
-            addSlot(new Slot(inventory, col, INVENTORY_X + col * 18, HOTBAR_Y, Slot.Section.HOTBAR));
+            addSlot(new Slot(inventory, col, INVENTORY_X + col * 18, HOTBAR_Y));
         }
     }
 
@@ -78,10 +78,10 @@ public final class TmuMenu extends AbstractContainerMenu {
                 : machine.active() && player.distanceToSqr(pos.getX() + .5, pos.getY() + .5, pos.getZ() + .5) <= 64);
     }
 
-    @Override public void clicked(int slot, int button, ContainerInput type, Player player) {
+    @Override public void clicked(int slot, int button, ClickType type, Player player) {
         if (machine != null && !stillValid(player)) return;
         if (catalogOpen && slot >= 0 && slot < PLAYER_START) return;
-        if (slot == 0 && (type == ContainerInput.THROW || type == ContainerInput.CLONE)) return;
+        if (slot == 0 && (type == ClickType.THROW || type == ClickType.CLONE)) return;
         super.clicked(slot, button, type, player);
         if (machine != null && !catalogOpen && account.deposit(input.getItem(0))) input.setItem(0, ItemStack.EMPTY);
     }

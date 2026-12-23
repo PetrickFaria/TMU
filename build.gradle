@@ -4,23 +4,24 @@ plugins {
 }
 
 group = 'io.github.petrickfaria.tmu'
-version = '26.4.1-1.1.0'
-java.toolchain.languageVersion = JavaLanguageVersion.of(25)
+version = '1.21.11-1.0.0'
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
 minecraft {
+    mappings channel: 'official', version: '1.21.11'
     runs {
         configureEach {
-            workingDir = layout.projectDirectory.dir('run-26.4.1/client')
+            workingDir = layout.projectDirectory.dir('run-1.21.11/client')
             systemProperty 'eventbus.api.strictRuntimeChecks', 'true'
             systemProperty 'forge.enabledGameTestNamespaces', 'tmu'
         }
         register('client')
         register('server') {
-            workingDir = layout.projectDirectory.dir('run-26.4.1/server')
+            workingDir = layout.projectDirectory.dir('run-1.21.11/server')
             args '--nogui'
         }
         register('gameTestServer') {
-            workingDir = layout.projectDirectory.dir('run-26.4.1/game-test')
+            workingDir = layout.projectDirectory.dir('run-1.21.11/game-test')
             args '--tests', 'tmu:*'
         }
     }
@@ -33,7 +34,7 @@ repositories {
     mavenCentral()
 }
 dependencies {
-    implementation minecraft.dependency('net.minecraftforge:forge:26.4.1-68.0.1')
+    implementation minecraft.dependency('net.minecraftforge:forge:1.21.11-61.2.6')
     annotationProcessor 'net.minecraftforge:eventbus-validator:7.0.6'
 }
 tasks.withType(JavaCompile).configureEach {

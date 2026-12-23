@@ -13,6 +13,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.animal.golem.IronGolem;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
@@ -68,7 +69,7 @@ public final class ArcaneTransformation {
 
     public static void joined(EntityJoinLevelEvent event) {
         if (!(event.getLevel() instanceof ServerLevel level) || event.loadedFromDisk()
-                || !(event.getEntity() instanceof IronGolem golem) || golem.getType() != net.minecraft.world.entity.EntityTypes.IRON_GOLEM
+                || !(event.getEntity() instanceof IronGolem golem) || golem.getType() != EntityType.IRON_GOLEM
                 || !golem.isPlayerCreated()) return;
         var placements = MANUAL_HEADS.get(level);
         if (placements == null) return;
@@ -98,7 +99,7 @@ public final class ArcaneTransformation {
         var center = Vec3.atCenterOf(pos);
         // The entity AABB query excludes touching edges. Let the distance check include exactly seven blocks.
         for (var golem : level.getEntitiesOfClass(IronGolem.class, new AABB(center, center).inflate(RADIUS + .01),
-                entity -> entity.getType() == net.minecraft.world.entity.EntityTypes.IRON_GOLEM && entity.isAlive() && entity.isPlayerCreated()
+                entity -> entity.getType() == EntityType.IRON_GOLEM && entity.isAlive() && entity.isPlayerCreated()
                         && entity.getBoundingBox().getCenter().distanceToSqr(center) <= RADIUS * RADIUS
                         && entity.getPersistentData().read(ArcaneGolem.CREATOR, UUIDUtil.CODEC).isPresent())) {
             convert(level, golem);

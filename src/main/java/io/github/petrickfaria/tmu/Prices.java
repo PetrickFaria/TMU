@@ -119,8 +119,7 @@ public final class Prices {
     }
 
     static boolean returnsBucket(ItemStack stack) {
-        var remainder = stack.getItem().getCraftingRemainder();
-        return remainder != null && remainder.is(Items.BUCKET);
+        return stack.getCraftingRemainder().is(Items.BUCKET);
     }
 
     static Map<Item, BigDecimal> seedReferences() {
@@ -244,6 +243,9 @@ public final class Prices {
             String quoted = units > 0 ? BigDecimal.valueOf(units).divide(BigDecimal.valueOf(16)).toPlainString() : "";
             rows.add(recipe.id() + "\t" + output + "\t" + status + "\t" + quoted);
         }
+        ForgeRegistries.ITEMS.getKeys().stream().sorted()
+                .filter(id -> price(id) == 0 && commercialItem(ForgeRegistries.ITEMS.getValue(id)))
+                .forEach(id -> rows.add("\t" + id + "\tno_item_price\t"));
         LogUtils.getLogger().info("TMU prices loaded: {} items; {} recipes analyzed ({} supported, {} skipped), {} items inferred ({} from other mods), {} unsafe inference(s)",
                 prices.size(), recipes.size() + unsupportedRecipes.size(), recipes.size(), unsupportedRecipes.size(),
                 result.inferred().size(), foreign, result.unsafe().size());
@@ -305,7 +307,7 @@ public final class Prices {
         for (var group : cost.inputs()) {
             var options = new ArrayList<RecipePricing.Option<Identifier>>();
             for (var stack : group) {
-                if (stack.getCraftingRemainder() != null) throw new IllegalArgumentException("returned_or_reusable_input");
+                if (!stack.getCraftingRemainder().isEmpty()) throw new IllegalArgumentException("returned_or_reusable_input");
                 if (validIngredient(stack)) {
                     options.add(new RecipePricing.Option<>(ForgeRegistries.ITEMS.getKey(stack.getItem()), stack.getCount()));
                 }
@@ -325,7 +327,7 @@ public final class Prices {
         var displays = recipe.display();
         if (displays.size() != 1) return ItemStack.EMPTY;
         return switch (displays.getFirst().result()) {
-            case SlotDisplay.ItemStackSlotDisplay stack -> stack.stack().create();
+            case SlotDisplay.ItemStackSlotDisplay stack -> stack.stack().copy();
             case SlotDisplay.ItemSlotDisplay item -> new ItemStack(item.item());
             default -> ItemStack.EMPTY;
         };

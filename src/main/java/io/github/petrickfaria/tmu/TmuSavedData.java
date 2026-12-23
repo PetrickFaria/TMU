@@ -16,14 +16,14 @@ final class TmuSavedData {
     private TmuSavedData() {}
 
     static <T extends SavedData> T get(MinecraftServer server, SavedDataType<T> type, Function<CompoundTag, T> decode) {
-        var storage = server.getDataStorage();
+        var storage = server.overworld().getDataStorage();
         var existing = storage.get(type);
         if (existing != null) return existing;
 
-        var folder = server.getWorldPath(LevelResource.DATA);
-        var current = type.id().withSuffix(".dat").resolveAgainst(folder);
+        var folder = server.getWorldPath(LevelResource.ROOT).resolve("data");
+        var current = folder.resolve(type.id() + ".dat");
         if (Files.exists(current)) throw new IllegalStateException("Cannot read TMU data " + current);
-        var legacy = folder.resolve(type.id().getPath() + ".dat");
+        var legacy = folder.resolve(Tmu.ID).resolve(type.id() + ".dat");
         if (!Files.exists(legacy)) return storage.computeIfAbsent(type);
         try {
             var root = NbtIo.readCompressed(legacy, NbtAccounter.unlimitedHeap());

@@ -13,9 +13,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.level.storage.TagValueOutput;
-import net.minecraft.world.entity.EntitySpawnRequest;
 import net.minecraft.world.entity.EntitySpawnReason;
-import net.minecraft.world.item.DyeColor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionHand;
@@ -117,12 +115,12 @@ public final class TmuArcaneGameTests {
                 "Transformation lost health, owner, name, position or orientation");
         var tag = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
         check(arcane.save(tag), "Arcane golem was excluded from saves");
-        var reloaded = EntityType.loadEntityRecursive(tag.buildResult(), level, new EntitySpawnRequest(EntitySpawnReason.LOAD, false), entity -> entity);
+        var reloaded = EntityType.loadEntityRecursive(tag.buildResult(), level, EntitySpawnReason.LOAD, entity -> entity);
         check(reloaded instanceof ArcaneGolem saved && saved.getMaxHealth() == 500
                 && saved.getPersistentData().read(ArcaneGolem.CREATOR, UUIDUtil.CODEC).orElse(null).equals(owner),
                 "Arcane golem or ownership did not survive entity save");
 
-        var vanilla = net.minecraft.world.entity.EntityTypes.IRON_GOLEM.create(level, EntitySpawnReason.COMMAND);
+        var vanilla = net.minecraft.world.entity.EntityType.IRON_GOLEM.create(level, EntitySpawnReason.COMMAND);
         check(vanilla.getMaxHealth() == 100 && arcane.getAttributeValue(Attributes.ATTACK_DAMAGE)
                 == vanilla.getAttributeValue(Attributes.ATTACK_DAMAGE), "Vanilla or the underlying attack attribute changed");
         for (long seed : new long[]{7, 23, 131}) {
@@ -143,7 +141,7 @@ public final class TmuArcaneGameTests {
     }
 
     private static net.minecraft.world.entity.monster.zombie.Zombie damageTestTarget(net.minecraft.server.level.ServerLevel level) {
-        var target = net.minecraft.world.entity.EntityTypes.ZOMBIE.create(level, EntitySpawnReason.COMMAND);
+        var target = net.minecraft.world.entity.EntityType.ZOMBIE.create(level, EntitySpawnReason.COMMAND);
         target.getAttribute(Attributes.MAX_HEALTH).setBaseValue(200);
         target.getAttribute(Attributes.ARMOR).setBaseValue(0);
         target.setHealth(200);
@@ -159,13 +157,13 @@ public final class TmuArcaneGameTests {
         legacy.getPersistentData().store(ArcaneGolem.CREATOR, UUIDUtil.CODEC, owner);
         var oldSave = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
         check(legacy.save(oldSave), "Could not save the 1.7.0 Arcane Golem fixture");
-        var migrated = (ArcaneGolem) EntityType.loadEntityRecursive(oldSave.buildResult(), level, new EntitySpawnRequest(EntitySpawnReason.LOAD, false), entity -> entity);
+        var migrated = (ArcaneGolem) EntityType.loadEntityRecursive(oldSave.buildResult(), level, EntitySpawnReason.LOAD, entity -> entity);
         check(migrated.getMaxHealth() == 500 && migrated.getHealth() == 185 && !migrated.isNoAi()
                 && migrated.getPersistentData().read(ArcaneGolem.CREATOR, UUIDUtil.CODEC).orElse(null).equals(owner),
                 "The migration did not preserve health percentage, AI or creator");
         var newSave = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
         check(migrated.save(newSave), "Could not save the migrated golem");
-        var reloaded = (ArcaneGolem) EntityType.loadEntityRecursive(newSave.buildResult(), level, new EntitySpawnRequest(EntitySpawnReason.LOAD, false), entity -> entity);
+        var reloaded = (ArcaneGolem) EntityType.loadEntityRecursive(newSave.buildResult(), level, EntitySpawnReason.LOAD, entity -> entity);
         check(reloaded.getMaxHealth() == 500 && reloaded.getHealth() == 185,
                 "Loading the migrated entity applied the conversion again");
         test.succeed();
@@ -199,8 +197,8 @@ public final class TmuArcaneGameTests {
         var source = taggedGolem(test, Vec3.atCenterOf(terminal).add(0, 0, -3), owner);
         var impact = source.position().add(0, 1.55, 0);
         var wool = TERMINAL.north(3).below();
-        test.setBlock(wool, Blocks.WOOL.pick(DyeColor.WHITE));
-        var cow = net.minecraft.world.entity.EntityTypes.COW.create(level, EntitySpawnReason.COMMAND);
+        test.setBlock(wool, Blocks.WHITE_WOOL);
+        var cow = net.minecraft.world.entity.EntityType.COW.create(level, EntitySpawnReason.COMMAND);
         cow.snapTo(impact.x + 1, impact.y, impact.z);
         cow.setNoAi(true);
         check(level.addFreshEntity(cow), "Could not place the bystander");
@@ -224,7 +222,7 @@ public final class TmuArcaneGameTests {
         }
         test.runAfterDelay(12, () -> {
             check(cow.getHealth() == cow.getMaxHealth() && !cow.isOnFire()
-                    && level.getBlockState(test.absolutePos(wool)).is(Blocks.WOOL.pick(DyeColor.WHITE))
+                    && level.getBlockState(test.absolutePos(wool)).is(Blocks.WHITE_WOOL)
                     && level.getEntitiesOfClass(LightningBolt.class, scan(terminal)).isEmpty(),
                     "The cosmetic strike damaged a bystander or modified the test terrain");
             test.succeed();
@@ -368,7 +366,7 @@ public final class TmuArcaneGameTests {
     }
 
     private static IronGolem taggedGolem(GameTestHelper test, Vec3 center, UUID owner) {
-        var golem = net.minecraft.world.entity.EntityTypes.IRON_GOLEM.create(test.getLevel(), EntitySpawnReason.COMMAND);
+        var golem = net.minecraft.world.entity.EntityType.IRON_GOLEM.create(test.getLevel(), EntitySpawnReason.COMMAND);
         golem.snapTo(center.x, center.y - golem.getBbHeight() / 2.0, center.z);
         golem.setNoAi(true);
         if (owner != null) {

@@ -7,7 +7,7 @@ import java.util.Locale;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
@@ -41,17 +41,17 @@ public final class TmuGameTests {
         var second = (TmuMenu) entity.createMenu(2, player.getInventory(), player);
         check(menu.slots.size() == 42 && menu.stillValid(player), "Menu failed to bind its six TMU and 36 player slots");
         menu.setCarried(new ItemStack(Tmu.FRAGMENTITE.get(), 2));
-        menu.clicked(0, 0, ContainerInput.PICKUP, player);
+        menu.clicked(0, 0, ClickType.PICKUP, player);
         check(menu.getSlot(0).getItem().isEmpty() && menu.getCarried().isEmpty()
                 && account.balance() == 100 * 16, "Direct deposit failed");
         player.getInventory().setItem(9, new ItemStack(Items.DIRT, 32));
-        menu.clicked(TmuMenu.PLAYER_START, 0, ContainerInput.QUICK_MOVE, player);
+        menu.clicked(TmuMenu.PLAYER_START, 0, ClickType.QUICK_MOVE, player);
         player.getInventory().setItem(0, new ItemStack(Items.DIRT, 8));
-        second.clicked(TmuMenu.PLAYER_START + 27, 0, ContainerInput.QUICK_MOVE, player);
-        menu.clicked(TmuMenu.PLAYER_START + 27, 0, ContainerInput.QUICK_MOVE, player);
+        second.clicked(TmuMenu.PLAYER_START + 27, 0, ClickType.QUICK_MOVE, player);
+        menu.clicked(TmuMenu.PLAYER_START + 27, 0, ClickType.QUICK_MOVE, player);
         check(account.balance() == 140 * 16 && account.discoveries().equals(List.of(FRAG, DIRT)), "Shift or discovery failed");
         player.getInventory().setItem(9, new ItemStack(Items.BARRIER, 1));
-        menu.clicked(TmuMenu.PLAYER_START, 0, ContainerInput.QUICK_MOVE, player);
+        menu.clicked(TmuMenu.PLAYER_START, 0, ClickType.QUICK_MOVE, player);
         check(player.getInventory().getItem(9).is(Items.BARRIER) && account.balance() == 140 * 16, "Invalid item was consumed");
         test.setBlock(POS, Blocks.AIR);
         check(!menu.stillValid(player) && !second.stillValid(player), "Removed machine still accessible");
@@ -83,7 +83,7 @@ public final class TmuGameTests {
                 "Catalog must hide only machine slots");
         check(main.getCarried() == held && main.getCarried().getCount() == 3, "Navigation changed carried stack");
         first.getInventory().setItem(9, new ItemStack(Items.DIRT, 8));
-        main.clicked(TmuMenu.PLAYER_START, 0, ContainerInput.QUICK_MOVE, first);
+        main.clicked(TmuMenu.PLAYER_START, 0, ClickType.QUICK_MOVE, first);
         check(first.getInventory().getItem(0).getCount() == 8 && account.balance() == 51 * 16,
                 "Catalog shift-click transmuted instead of moving inventory stack");
         check(!submit(main, first, 3, Packets.Action.SELECT, Tmu.id("unknown"), 0), "Undiscovered selection accepted");
@@ -328,11 +328,11 @@ public final class TmuGameTests {
         var menu = (TmuMenu) entity.createMenu(1, player.getInventory(), player);
 
         menu.setCarried(new ItemStack(Items.BUCKET, 2));
-        menu.clicked(0, 0, ContainerInput.PICKUP, player);
+        menu.clicked(0, 0, ClickType.PICKUP, player);
         check(menu.getCarried().isEmpty() && menu.getSlot(0).getItem().isEmpty() && account.balance() == 1540 * 16,
                 "Empty buckets were not deposited");
         player.getInventory().setItem(9, new ItemStack(Items.RAW_IRON, 3));
-        menu.clicked(TmuMenu.PLAYER_START, 0, ContainerInput.QUICK_MOVE, player);
+        menu.clicked(TmuMenu.PLAYER_START, 0, ClickType.QUICK_MOVE, player);
         check(player.getInventory().getItem(9).isEmpty() && account.balance() == (1540 + 765) * 16,
                 "Raw iron was not credited separately");
         check(account.deposit(new ItemStack(Items.GRASS_BLOCK)) && account.balance() == (1540 + 765 + 2) * 16,
@@ -353,11 +353,11 @@ public final class TmuGameTests {
         decorated.enchant(test.getLevel().registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT)
                 .getOrThrow(net.minecraft.world.item.enchantment.Enchantments.UNBREAKING), 1);
         player.getInventory().setItem(9, decorated);
-        menu.clicked(TmuMenu.PLAYER_START, 0, ContainerInput.QUICK_MOVE, player);
+        menu.clicked(TmuMenu.PLAYER_START, 0, ClickType.QUICK_MOVE, player);
         check(player.getInventory().getItem(9) == decorated, "Enchanted shield was lost");
         var water = new ItemStack(Items.WATER_BUCKET);
         menu.setCarried(water);
-        menu.clicked(0, 0, ContainerInput.PICKUP, player);
+        menu.clicked(0, 0, ClickType.PICKUP, player);
         check(menu.getCarried() == water && Prices.redemption(water, 1600) == 0, "Filled bucket lost its contents");
         test.succeed();
     }

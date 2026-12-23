@@ -87,7 +87,7 @@ public final class TmuRecipeGameTests {
         var directory = pack.resolve("data/external_fixture/recipe");
         Files.createDirectories(directory);
         Files.writeString(pack.resolve("pack.mcmeta"), """
-                {"pack":{"description":"TMU recipe verification","min_format":129,"max_format":129}}
+                {"pack":{"description":"TMU recipe verification","min_format":[94,1],"max_format":[94,1]}}
                 """);
         var recipe = directory.resolve("fixture.json");
         Files.writeString(recipe, """

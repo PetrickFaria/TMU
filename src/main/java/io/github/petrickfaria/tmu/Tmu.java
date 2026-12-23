@@ -58,7 +58,7 @@ public final class Tmu {
             () -> new BlockEntityType<>(TmuEntity::new, Set.of(TRANSMUTER.get())));
     public static final RegistryObject<EntityType<ArcaneGolem>> ARCANE_GOLEM = MOBS.register("arcane_golem",
             () -> EntityType.Builder.of(ArcaneGolem::new, MobCategory.MISC)
-                    .sized(net.minecraft.world.entity.EntityTypes.IRON_GOLEM.getWidth(), net.minecraft.world.entity.EntityTypes.IRON_GOLEM.getHeight())
+                    .sized(net.minecraft.world.entity.EntityType.IRON_GOLEM.getWidth(), net.minecraft.world.entity.EntityType.IRON_GOLEM.getHeight())
                     .clientTrackingRange(10).build(MOBS.key("arcane_golem")));
     public static final RegistryObject<MenuType<TmuMenu>> MENU = MENUS.register("transmuter",
             () -> IForgeMenuType.create((id, inventory, data) -> {

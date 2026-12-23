@@ -11,7 +11,7 @@ import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.effect.MobEffects;
-import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.inventory.FurnaceMenu;
 import net.minecraft.world.inventory.CraftingMenu;
@@ -66,7 +66,7 @@ public final class TmuGeneratedGameTests {
         require(menu.getContainer().getContainerSize() == 54, "Adjacent generated chests did not connect");
 
         menu.setCarried(generated(Items.ARROW, 7));
-        menu.clicked(0, 0, ContainerInput.PICKUP, player);
+        menu.clicked(0, 0, ClickType.PICKUP, player);
         var arrows = menu.getSlot(0).getItem();
         require(menu.getCarried().isEmpty() && arrows.is(Items.ARROW) && arrows.getCount() == 7,
                 "Chest inventory did not store the stack");
@@ -137,9 +137,9 @@ public final class TmuGeneratedGameTests {
         var menu = (CraftingMenu) player.containerMenu;
         player.setItemInHand(HAND, ItemStack.EMPTY);
         menu.setCarried(log);
-        menu.clicked(1, 0, ContainerInput.PICKUP, player);
+        menu.clicked(1, 0, ClickType.PICKUP, player);
         require(menu.getSlot(0).getItem().is(Items.OAK_PLANKS), "Crafting rejected a generated log");
-        menu.clicked(0, 0, ContainerInput.PICKUP, player);
+        menu.clicked(0, 0, ClickType.PICKUP, player);
         require(menu.getSlot(1).getItem().isEmpty() && menu.getCarried().is(Items.OAK_PLANKS)
                 && menu.getCarried().getCount() == 4, "Crafting did not consume one log for exactly four planks");
         menu.setCarried(ItemStack.EMPTY);
@@ -207,7 +207,7 @@ public final class TmuGeneratedGameTests {
         bow.releaseUsing(test.getLevel(), player, bow.getUseDuration(player) - 20);
         require(bow.getDamageValue() == 1 && Prices.generated(bow) && bow.has(net.minecraft.core.component.DataComponents.CUSTOM_NAME)
                 && player.getInventory().getItem(9).getCount() == 1, "Bow shot lost metadata or consumed the wrong amount");
-        test.assertEntityPresent(net.minecraft.world.entity.EntityTypes.ARROW);
+        test.assertEntityPresent(net.minecraft.world.entity.EntityType.ARROW);
         player.stopUsingItem();
 
         var crossbow = generated(Items.CROSSBOW, 1);
@@ -237,7 +237,7 @@ public final class TmuGeneratedGameTests {
                 "Generated pickaxe could not mine normally");
         test.assertBlockPresent(Blocks.AIR, POS);
         var sword = generated(Items.IRON_SWORD, 1);
-        var targetMob = test.spawn(net.minecraft.world.entity.EntityTypes.COW, POS);
+        var targetMob = test.spawn(net.minecraft.world.entity.EntityType.COW, POS);
         sword.hurtEnemy(targetMob, player);
         sword.postHurtEnemy(targetMob, player);
         require(sword.getDamageValue() == 1 && Prices.generated(sword), "Generated sword lost its normal hit durability");
@@ -262,7 +262,7 @@ public final class TmuGeneratedGameTests {
         var boat = generated(Items.OAK_BOAT, 1);
         use(test, player, boat);
         require(boat.isEmpty(), "Boat did not consume its stack on spawn");
-        test.assertEntityPresent(net.minecraft.world.entity.EntityTypes.OAK_BOAT);
+        test.assertEntityPresent(net.minecraft.world.entity.EntityType.OAK_BOAT);
 
         test.setBlock(POS, Blocks.AIR);
         use(test, player, marked(new ItemStack(Items.LAVA_BUCKET)));
@@ -272,7 +272,7 @@ public final class TmuGeneratedGameTests {
         var cart = generated(Items.MINECART, 1);
         interact(test, player, POS, Direction.UP, cart);
         require(cart.isEmpty(), "Minecart did not consume its stack on spawn");
-        test.assertEntityPresent(net.minecraft.world.entity.EntityTypes.MINECART);
+        test.assertEntityPresent(net.minecraft.world.entity.EntityType.MINECART);
         test.succeed();
     }
 
@@ -281,7 +281,7 @@ public final class TmuGeneratedGameTests {
         var pearl = generated(Items.ENDER_PEARL, 1);
         use(test, player, pearl);
         require(pearl.isEmpty(), "Ender pearl did not consume exactly one item");
-        test.assertEntityPresent(net.minecraft.world.entity.EntityTypes.ENDER_PEARL);
+        test.assertEntityPresent(net.minecraft.world.entity.EntityType.ENDER_PEARL);
 
         // Potion variants keep their vanilla effect NBT and are not priced by this test.
         var potion = marked(PotionContents.createItemStack(Items.POTION, Potions.SWIFTNESS));

@@ -1,6 +1,6 @@
 package io.github.petrickfaria.tmu.client;
 
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -86,7 +86,7 @@ final class TmuCatalogScreen extends TmuContainerScreen {
         filters.add(down);
         var settings = addRenderableWidget(new PanelButton(264, 27, 16, 14,
                 Component.translatable("screen.tmu.catalog_settings"), this::openSettings, () -> settingsOpen, false) {
-            @Override public void extractContents(GuiGraphicsExtractor graphics) {
+            @Override public void renderContents(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
                 drawFace(graphics);
                 gear(graphics, getX() + 4, getY() + 3);
             }
@@ -111,7 +111,7 @@ final class TmuCatalogScreen extends TmuContainerScreen {
                     return entry != null && entry.locked();
                 }
 
-                @Override public void extractContents(GuiGraphicsExtractor graphics) {
+                @Override public void renderContents(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
                     drawFace(graphics);
                     if (isDimmed() && isCandidate(index)) {
                         outline(graphics, getX(), getY(), CARD_W, CARD_H, 0xffbc84d9);
@@ -329,8 +329,8 @@ final class TmuCatalogScreen extends TmuContainerScreen {
         return super.keyPressed(event);
     }
 
-    @Override protected void extractLabels(GuiGraphicsExtractor graphics) {
-        super.extractLabels(graphics);
+    @Override protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
+        super.renderLabels(graphics, mouseX, mouseY);
         fit(graphics, Component.translatable("screen.tmu.catalog"), 147, 32, 105, .86f, CREAM, true);
         if (query.isEmpty() && !search.isFocused()) {
             fit(graphics, Component.translatable("screen.tmu.search"), 27, 48, 90, .88f, 0xffb7a5c2, false);
@@ -367,13 +367,13 @@ final class TmuCatalogScreen extends TmuContainerScreen {
         fit(graphics, Component.translatable("screen.tmu.page", page + 1, totalPages()), 107, 142, 61, .73f, CREAM, true);
     }
 
-    private void dimIcon(GuiGraphicsExtractor graphics, int x, int y) {
+    private void dimIcon(GuiGraphics graphics, int x, int y) {
         graphics.nextStratum();
         graphics.fill( x, y, x + 14, y + 14, 0x88272030);
         lock(graphics, x + 9, y + 8);
     }
 
-    private static void lock(GuiGraphicsExtractor graphics, int x, int y) {
+    private static void lock(GuiGraphics graphics, int x, int y) {
         int color = 0xffd3a95e;
         graphics.fill( x + 1, y, x + 4, y + 1, color);
         graphics.fill( x + 1, y + 1, x + 2, y + 3, color);
@@ -382,7 +382,7 @@ final class TmuCatalogScreen extends TmuContainerScreen {
         graphics.fill( x + 2, y + 3, x + 3, y + 4, 0xff3c2c31);
     }
 
-    private static void gear(GuiGraphicsExtractor graphics, int x, int y) {
+    private static void gear(GuiGraphics graphics, int x, int y) {
         graphics.fill( x + 2, y + 2, x + 6, y + 6, GOLD);
         graphics.fill( x + 3, y, x + 5, y + 2, GOLD);
         graphics.fill( x + 3, y + 6, x + 5, y + 8, GOLD);
@@ -391,14 +391,14 @@ final class TmuCatalogScreen extends TmuContainerScreen {
         graphics.fill( x + 3, y + 3, x + 5, y + 5, 0xff2d1c34);
     }
 
-    private static void outline(GuiGraphicsExtractor graphics, int x, int y, int w, int h, int color) {
+    private static void outline(GuiGraphics graphics, int x, int y, int w, int h, int color) {
         graphics.fill( x, y, x + w, y + 1, color);
         graphics.fill( x, y + h - 1, x + w, y + h, color);
         graphics.fill( x, y + 1, x + 1, y + h - 1, color);
         graphics.fill( x + w - 1, y + 1, x + w, y + h - 1, color);
     }
 
-    private void renderSettings(GuiGraphicsExtractor graphics) {
+    private void renderSettings(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         int x = leftPos;
         int y = topPos;
         graphics.nextStratum();
@@ -407,14 +407,14 @@ final class TmuCatalogScreen extends TmuContainerScreen {
         graphics.fill( x + 54, y + 48, x + 240, y + 139, 0xff30273b);
         outline(graphics, x + 54, y + 48, 186, 91, GOLD);
         fit(graphics, Component.translatable("screen.tmu.discovery_mode"), x + 147, y + 55, 162, .94f, CREAM, true);
-        for (var option : modeOptions) option.extractRenderState(graphics);
+        for (var option : modeOptions) option.render(graphics, mouseX, mouseY, partialTick);
         var focused = modeOptions.get(modeFocus);
         outline(graphics, focused.getX() - 1, focused.getY() - 1, 158, 20, 0xffb794d1);
         fit(graphics, Component.translatable("screen.tmu.mode_items_help"), x + 147, y + 89, 172, .73f, LILAC, true);
         fit(graphics, Component.translatable("screen.tmu.mode_paid_help"), x + 147, y + 125, 172, .73f, LILAC, true);
     }
 
-    private void cardText(GuiGraphicsExtractor graphics, Component name, int x, int y, int color) {
+    private void cardText(GuiGraphics graphics, Component name, int x, int y, int color) {
         if (font.width(name) <= 52 || !name.getString().contains(" ")) {
             String text = name.getString();
             if (font.width(text) > 63) text = font.plainSubstrByWidth(text, 57).stripTrailing() + "…";
@@ -427,17 +427,16 @@ final class TmuCatalogScreen extends TmuContainerScreen {
         pose.translate(x, y + 3);
         pose.scale(.60f);
         for (int i = 0; i < Math.min(2, lines.size()); i++) {
-            graphics.text(font, lines.get(i), 0, i * font.lineHeight, color);
+            graphics.drawString(font, lines.get(i), 0, i * font.lineHeight, color, false);
         }
         pose.popMatrix();
     }
 
-    @Override public void extractRenderState(GuiGraphicsExtractor graphics) {
-        int x = graphics.mouseX(), y = graphics.mouseY();
+    @Override public void render(GuiGraphics graphics, int x, int y, float partialTick) {
         if (known != menu.catalog()) updateResults();
-        super.extractRenderState(graphics);
+        super.render(graphics, x, y, partialTick);
         if (settingsOpen) {
-            renderSettings(graphics);
+            renderSettings(graphics, x, y, partialTick);
             return;
         }
         for (int i = 0; i < PAGE_SIZE && at(i) != null; i++) {
@@ -448,7 +447,7 @@ final class TmuCatalogScreen extends TmuContainerScreen {
                 String hint = entry.locked() ? "screen.tmu.locked"
                         : entry.favorite() ? "screen.tmu.favorite.remove" : "screen.tmu.favorite.add";
                 lines.add(Component.translatable(hint).withStyle(ChatFormatting.GRAY));
-                graphics.setTooltipForNextFrame(font, lines, item.getTooltipImage(), item, x, y);
+                graphics.setTooltipForNextFrame(font, lines, item.getTooltipImage(), x, y, item.get(net.minecraft.core.component.DataComponents.TOOLTIP_STYLE));
                 return;
             }
         }

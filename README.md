@@ -1,10 +1,10 @@
 # Transmutação Universal
 
-Mod 26.4.1-1.0.0 para **Minecraft Java 26.4.1**, **Forge 68.0.1** e **Java 25**. A linha Minecraft 1.19.2 segue disponível na [branch dev/tmu-1.8.0](https://github.com/PetrickFaria/TMU/tree/dev/tmu-1.8.0).
+Mod 1.21.11-1.0.0 para **Minecraft Java 1.21.11**, **Forge 61.2.6** e **Java 21**. As versões anteriores continuam disponíveis para [Minecraft 1.19.2](https://github.com/PetrickFaria/TMU/releases/tag/v1.9.0) e [Minecraft 26.4.1](https://github.com/PetrickFaria/TMU/releases/tag/v26.4.1-1.1.0).
 
 ## Instalação e uso
 
-Coloque `tmu-26.4.1-1.1.0.jar` em `mods/` no cliente e no servidor Forge. O ProjectE é opcional. Quando instalado no servidor, o TMU também usa o EMC de itens registrados que ainda precisam de uma referência.
+Coloque `tmu-1.21.11-1.0.0.jar` em `mods/` no cliente e no servidor Forge. O ProjectE é opcional. Quando instalado no servidor, o TMU também usa o EMC de itens registrados que ainda precisam de uma referência.
 
 Monte o TMU com quatro blocos de obsidiana, duas barras de ouro, dois pós de redstone e um fragmento de ametista na seguinte configuração.
 
@@ -43,7 +43,7 @@ A conta e o registro de cada transferência ficam juntos no arquivo `data/tmu/tm
 - O TMU calcula preços de receitas de qualquer namespace. Soma os custos dos ingredientes consumidos, divide pela quantidade produzida e usa a receita válida mais barata. Em cada ingrediente alternativo, usa a opção precificada mais barata e ignora as opções sem preço.
 - A precisão é mantida no cálculo em cadeia. O preço final é inteiro abaixo de 10 TMU e, a partir de 10, usa o múltiplo de 5 mais próximo, com empate para cima. Quando esse arredondamento permitiria recuperar mais TMU do que custam os insumos, o TMU usa o maior preço permitido que cubra essa conversão sem lucro. Se não houver valor positivo seguro, a receita fica sem preço. Os preços de referência em quartos de TMU são preservados.
 - São aceitas receitas padrão de bancada, forno, alto-forno, defumador, fogueira e cortador de pedra. Receitas de máquinas personalizadas podem fornecer um custo determinístico por meio de `io.github.petrickfaria.tmu.RecipeCostProvider`. Receitas de consumo incerto, com recipientes retornáveis, coprodutos ou saídas variáveis não são usadas.
-- O arquivo `tmu-recipe-prices.tsv` no diretório do servidor lista o estado de cada receita e o preço da saída quando disponível. O GameTest gera a planilha `run-26.4.1/game-test/economia-tmu.tsv` para conferir preços, tooltips e depósitos.
+- O arquivo `tmu-recipe-prices.tsv` no diretório do servidor lista o estado de cada receita, o preço da saída quando disponível e os itens elegíveis que ficaram sem cotação. O GameTest gera a planilha `run-1.21.11/game-test/economia-tmu.tsv` para conferir preços, tooltips e depósitos.
 
 - O tooltip mostra o preço unitário e, a partir de duas unidades, o valor total da pilha. Para ferramentas com desgaste, o retorno é proporcional à durabilidade restante e arredondado para baixo ao quarto de TMU. Itens com encantamentos, dados personalizados ou capacidades Forge serializadas permanecem na pilha. Baldes cheios e mapas preenchidos mantêm a proteção contra perda de conteúdo. O preço-base é vinculado ao ID do item.
 - O Bloco de Grama usa a conversão do ProjectE de duas Terras. O Ferro Bruto usa a equivalência de sua receita vanilla de fundição, uma unidade para uma barra, sem o custo do combustível.
@@ -64,11 +64,11 @@ Um datapack ainda pode substituir referências em `data/tmu/prices.json` com um 
 
 ## Levar dados da versão 1.19.2
 
-Faça uma cópia completa do mundo antes de abri-lo no Minecraft 26.4.1. O TMU mantém seus IDs de registro e importa os arquivos `data/tmu_players.dat` e `data/tmu_prices.dat` para o armazenamento com namespace `data/tmu/`. O importador conserva os originais na cópia e dá precedência aos dados atuais em aberturas seguintes. A procedência de itens antigos usa a chave `tmu_generated` no componente `minecraft:custom_data`. As saídas guardadas no saldo passam pelo conversor de itens do Minecraft.
+Abra uma cópia do mundo de Minecraft 1.19.2 no Forge 61.2.6 para testar a atualização. O TMU mantém os IDs de registro e lê as contas e os preços personalizados em `data/tmu_players.dat` e `data/tmu_prices.dat`. O conversor do Minecraft atualiza os itens guardados nos slots de saída e a chave `tmu_generated` passa a integrar o componente `minecraft:custom_data`. Em um mundo 1.21.11, o TMU também pode importar arquivos com os mesmos nomes a partir de `data/tmu/` caso ainda não existam os dados locais. Essa importação cobre os dados do mod. O downgrade de um mundo inteiro criado no Minecraft 26.4.1 não é suportado.
 
 ## Desenvolvimento
 
-Use o checkout existente e execute com Java 25.
+Use o checkout existente e execute com Java 21.
 
 ```sh
 ./gradlew build
@@ -76,4 +76,4 @@ Use o checkout existente e execute com Java 25.
 ./gradlew runClient
 ```
 
-O JAR fica em `build/libs/tmu-26.4.1-1.1.0.jar`. O workflow do GitHub Actions compila, roda os GameTests e publica o JAR como artefato do commit.
+O JAR fica em `build/libs/tmu-1.21.11-1.0.0.jar`. O workflow do GitHub Actions compila, roda os GameTests e publica o JAR como artefato do commit e como download direto na release da tag.

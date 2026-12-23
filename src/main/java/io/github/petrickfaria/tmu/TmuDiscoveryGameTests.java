@@ -10,7 +10,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
@@ -31,7 +31,7 @@ public final class TmuDiscoveryGameTests {
                 && send(menu, player, 2, Packets.Action.SET_DISCOVERY_MODE, null, 1)
                 && send(menu, player, 3, Packets.Action.BACK, null, 0), "Cannot enable paid discovery");
         menu.setCarried(new ItemStack(Items.DIRT));
-        menu.clicked(0, 0, ContainerInput.PICKUP, player);
+        menu.clicked(0, 0, ClickType.PICKUP, player);
         check(menu.getCarried().isEmpty() && account.wholeBalance() == 1 && !account.isUnlocked(DIRT),
                 "Direct deposit unlocked dirt or failed to credit one TMU");
         check(send(menu, player, 4, Packets.Action.OPEN_CATALOG, null, 0) && entry(menu, DIRT).locked()
@@ -40,14 +40,14 @@ public final class TmuDiscoveryGameTests {
                 "Dirt did not unlock manually for exactly one TMU and one unit");
         check(send(menu, player, 6, Packets.Action.BACK, null, 0), "Cannot close paid catalog");
         player.getInventory().setItem(9, new ItemStack(Items.DIAMOND));
-        menu.clicked(TmuMenu.PLAYER_START, 0, ContainerInput.QUICK_MOVE, player);
+        menu.clicked(TmuMenu.PLAYER_START, 0, ClickType.QUICK_MOVE, player);
         check(player.getInventory().getItem(9).isEmpty() && !account.isUnlocked(DIAMOND)
                 && account.wholeBalance() == 8190, "Shift-click granted a discovery in paid mode");
         check(send(menu, player, 7, Packets.Action.OPEN_CATALOG, null, 0)
                 && send(menu, player, 8, Packets.Action.SET_DISCOVERY_MODE, null, 0)
                 && send(menu, player, 9, Packets.Action.BACK, null, 0), "Cannot switch back to traditional discovery");
         player.getInventory().setItem(9, new ItemStack(Items.DIAMOND));
-        menu.clicked(TmuMenu.PLAYER_START, 0, ContainerInput.QUICK_MOVE, player);
+        menu.clicked(TmuMenu.PLAYER_START, 0, ClickType.QUICK_MOVE, player);
         check(account.discoveries().equals(List.of(DIRT, DIAMOND)) && account.wholeBalance() == 16_380,
                 "Traditional deposit or permanent manual unlock was lost");
         test.succeed();
@@ -64,11 +64,11 @@ public final class TmuDiscoveryGameTests {
         check(send(menu, player, 3, Packets.Action.BACK, null, 0), "Catalog did not close");
 
         player.getInventory().setItem(9, new ItemStack(Items.WATER_BUCKET));
-        menu.clicked(TmuMenu.PLAYER_START, 0, ContainerInput.QUICK_MOVE, player);
+        menu.clicked(TmuMenu.PLAYER_START, 0, ClickType.QUICK_MOVE, player);
         check(account.discoveries().isEmpty() && player.getInventory().getItem(9).is(Items.WATER_BUCKET),
                 "Rejected stack created a discovery");
         menu.setCarried(new ItemStack(Items.DIRT, 5));
-        menu.clicked(0, 0, ContainerInput.PICKUP, player);
+        menu.clicked(0, 0, ClickType.PICKUP, player);
         long cost = Prices.price(DIRT);
         check(menu.getCarried().isEmpty() && account.balance() == cost * 5
                 && entry(menu, DIRT).equals(new Packets.Entry(DIRT, cost, false)), "Deposit did not discover dirt");

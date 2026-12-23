@@ -5,5 +5,6 @@ run-gametest/
 .idea/
 *.iml
 run-26.4.1/
+run-1.21.11/
 
 tmu-recipe-prices.tsv

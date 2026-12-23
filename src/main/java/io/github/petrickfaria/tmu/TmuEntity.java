@@ -36,7 +36,7 @@ public final class TmuEntity extends BlockEntity implements MenuProvider {
     TmuAccount openAccount(Player player) {
         var data = TmuPlayerData.get((ServerLevel) level);
         if (legacy != null && !data.claim(source(), legacy, player.getUUID())) {
-            player.sendSystemMessage(Component.translatable("screen.tmu.migration_pending"));
+            player.displayClientMessage(Component.translatable("screen.tmu.migration_pending"), false);
         }
         return data.account(player.getUUID());
     }

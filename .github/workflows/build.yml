@@ -1,16 +1,16 @@
 name: Compilar TMU
 on:
   push:
-    branches-ignore: ['dev/tmu-26.4.1']
-    tags-ignore: ['v26.4.1-*']
+    branches-ignore: ['dev/tmu-26.4.1', 'dev/tmu-1.21.11']
+    tags-ignore: ['v26.4.1-*', 'v1.21.11-*']
   pull_request:
-    branches-ignore: ['dev/tmu-26.4.1']
+    branches-ignore: ['dev/tmu-26.4.1', 'dev/tmu-1.21.11']
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   build:
-    if: github.ref != 'refs/heads/dev/tmu-26.4.1'
+    if: github.ref != 'refs/heads/dev/tmu-26.4.1' && github.ref != 'refs/heads/dev/tmu-1.21.11'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

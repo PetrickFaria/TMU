@@ -12,7 +12,7 @@ import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraftforge.registries.ForgeRegistries;
 
 final class TmuPriceData extends SavedData {
-    private static final SavedDataType<TmuPriceData> TYPE = new SavedDataType<>(Tmu.id("tmu_prices"),
+    private static final SavedDataType<TmuPriceData> TYPE = new SavedDataType<>("tmu_prices",
             TmuPriceData::new, CompoundTag.CODEC.xmap(TmuPriceData::load, data -> data.save(new CompoundTag())), null);
     private final Map<Identifier, Long> values = new HashMap<>();
 

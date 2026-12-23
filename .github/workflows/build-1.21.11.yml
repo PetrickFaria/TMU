@@ -1,0 +1,49 @@
+name: Compilar TMU para Minecraft 1.21.11
+on:
+  push:
+    branches: ['dev/tmu-1.21.11']
+    tags: ['v1.21.11-*']
+  pull_request:
+    branches: ['dev/tmu-1.21.11']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Compilar e testar no Forge 61.2.6
+        run: ./gradlew build runGameTestServer
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tmu-1.21.11-${{ github.sha }}
+          path: build/libs/tmu-1.21.11-*.jar
+          if-no-files-found: error
+
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v1.21.11-')
+    needs: build
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: tmu-1.21.11-${{ github.sha }}
+          path: release
+      - name: Publicar JAR para download direto
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          jar="release/tmu-${TAG#v}.jar"
+          test -s "$jar"
+          unzip -tq "$jar"
+          gh release create "$TAG" "$jar" --verify-tag --title "TMU ${TAG#v}" --generate-notes

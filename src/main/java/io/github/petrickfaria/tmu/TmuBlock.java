@@ -1,5 +1,6 @@
 package io.github.petrickfaria.tmu;
 
+import com.mojang.serialization.MapCodec;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -36,6 +37,7 @@ import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.fml.loading.FMLEnvironment;
 
 public final class TmuBlock extends BaseEntityBlock {
+    private static final MapCodec<TmuBlock> CODEC = simpleCodec(TmuBlock::new);
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
     private static final VoxelShape BASE = box(0, 0, 0, 16, 12, 16);
 
@@ -43,6 +45,8 @@ public final class TmuBlock extends BaseEntityBlock {
         super(properties);
         registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH));
     }
+
+    @Override protected MapCodec<TmuBlock> codec() { return CODEC; }
 
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         builder.add(FACING);
