@@ -1,10 +1,10 @@
 # Transmutação Universal
 
-Mod 1.21.11-neoforge-1.0.2 para **Minecraft Java 1.21.11**, **NeoForge 21.11.48** e **Java 21**. As versões Forge estão disponíveis para [1.19.2](https://github.com/PetrickFaria/TMU/releases/tag/v1.9.0), [1.21.11](https://github.com/PetrickFaria/TMU/releases/tag/v1.21.11-1.0.0) e [26.4.1](https://github.com/PetrickFaria/TMU/releases/tag/v26.4.1-1.1.0).
+Mod 1.21.11-neoforge-1.0.3 para **Minecraft Java 1.21.11**, **NeoForge 21.11.48** e **Java 21**. As versões Forge estão disponíveis para [1.19.2](https://github.com/PetrickFaria/TMU/releases/tag/v1.9.0), [1.21.11](https://github.com/PetrickFaria/TMU/releases/tag/v1.21.11-1.0.0) e [26.4.1](https://github.com/PetrickFaria/TMU/releases/tag/v26.4.1-1.1.0).
 
 ## Instalação e uso
 
-Coloque `tmu-1.21.11-neoforge-1.0.2.jar` em `mods/` no cliente e no servidor NeoForge. O ProjectE é opcional. Quando instalado no servidor, o TMU também usa o EMC de itens registrados que ainda precisam de uma referência.
+Coloque `tmu-1.21.11-neoforge-1.0.3.jar` em `mods/` no cliente e no servidor NeoForge. O ProjectE é opcional. Quando instalado no servidor, o TMU também usa o EMC de itens registrados que ainda precisam de uma referência.
 
 Monte o TMU com quatro blocos de obsidiana, duas barras de ouro, dois pós de redstone e um fragmento de ametista na seguinte configuração.
 

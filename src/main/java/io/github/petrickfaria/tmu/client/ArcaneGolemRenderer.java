@@ -8,7 +8,6 @@ import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.state.IronGolemRenderState;
 import net.minecraft.client.renderer.state.CameraRenderState;
-import net.minecraft.world.phys.AABB;
 import io.github.petrickfaria.tmu.ArcaneGolem;
 import io.github.petrickfaria.tmu.Tmu;
 import net.minecraft.client.renderer.LightTexture;
@@ -33,30 +32,18 @@ final class ArcaneGolemRenderer extends MobRenderer<ArcaneGolem, IronGolemRender
         });
     }
 
-    private static final class State extends IronGolemRenderState {
-        ArcaneBoltRenderer.Visual strike;
-    }
-
-    @Override public IronGolemRenderState createRenderState() { return new State(); }
+    @Override public IronGolemRenderState createRenderState() { return new IronGolemRenderState(); }
     @Override public Identifier getTextureLocation(IronGolemRenderState state) { return BODY; }
 
     @Override public void extractRenderState(ArcaneGolem golem, IronGolemRenderState state, float partialTick) {
         super.extractRenderState(golem, state, partialTick);
         state.attackTicksRemaining = Math.max(0, golem.getAttackAnimationTick() - partialTick);
         state.offerFlowerTick = golem.getOfferFlowerTick();
-        ((State) state).strike = ArcaneBoltRenderer.visual(golem.getId(), partialTick);
-    }
-
-    @Override protected AABB getBoundingBoxForCulling(ArcaneGolem golem) {
-        var box = super.getBoundingBoxForCulling(golem);
-        return ArcaneBoltRenderer.active(golem.getId()) ? box.expandTowards(0, 11, 0) : box;
     }
 
     @Override public void submit(IronGolemRenderState state, PoseStack pose, SubmitNodeCollector collector,
                                  CameraRenderState camera) {
         super.submit(state, pose, collector, camera);
-        var strike = ((State) state).strike;
-        if (strike != null) ArcaneBoltRenderer.submit(strike, state, pose, collector);
         if (state.isInvisible) return;
         float time = state.ageInTicks;
         ring(pose, collector, .05f, 1.08f, time * .7f, .65f);

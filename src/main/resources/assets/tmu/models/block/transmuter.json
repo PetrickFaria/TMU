@@ -6,6 +6,7 @@
     "side": "tmu:block/side",
     "back": "tmu:block/back",
     "top": "tmu:block/top",
+    "core": "tmu:block/core",
     "bottom": "tmu:block/bottom",
     "foot": "tmu:block/foot",
     "rim": "tmu:block/rim",
@@ -266,15 +267,6 @@
             5
           ]
         },
-        "up": {
-          "texture": "#top",
-          "uv": [
-            3,
-            3,
-            13,
-            13
-          ]
-        },
         "down": {
           "texture": "#foot",
           "uv": [
@@ -283,6 +275,39 @@
             13,
             13
           ]
+        }
+      }
+    },
+    {
+      "from": [3, 11.5, 3],
+      "to": [13, 11.5, 4.48],
+      "faces": { "up": { "texture": "#top", "uv": [3, 3, 13, 4.48] } }
+    },
+    {
+      "from": [3, 11.5, 11.52],
+      "to": [13, 11.5, 13],
+      "faces": { "up": { "texture": "#top", "uv": [3, 11.52, 13, 13] } }
+    },
+    {
+      "from": [3, 11.5, 4.48],
+      "to": [4.48, 11.5, 11.52],
+      "faces": { "up": { "texture": "#top", "uv": [3, 4.48, 4.48, 11.52] } }
+    },
+    {
+      "from": [11.52, 11.5, 4.48],
+      "to": [13, 11.5, 11.52],
+      "faces": { "up": { "texture": "#top", "uv": [11.52, 4.48, 13, 11.52] } }
+    },
+    {
+      "from": [4.48, 11.5, 4.48],
+      "to": [11.52, 11.5, 11.52],
+      "shade": false,
+      "light_emission": 15,
+      "faces": {
+        "up": {
+          "texture": "#core",
+          "uv": [2.5, 2.5, 13.5, 13.5],
+          "neoforge_data": { "ambient_occlusion": false }
         }
       }
     },

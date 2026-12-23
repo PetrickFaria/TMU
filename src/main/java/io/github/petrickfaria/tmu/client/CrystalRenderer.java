@@ -22,7 +22,6 @@ import net.minecraft.resources.Identifier;
 final class CrystalRenderer implements BlockEntityRenderer<TmuEntity, CrystalRenderer.State> {
     // Use Minecraft's opaque pass so shader packs route the crystal through their solid entity pass.
     private static final RenderType CRYSTAL_BODY = RenderTypes.entitySolid(Tmu.id("textures/entity/crystal.png"));
-    private static final Identifier GLOW = Tmu.id("textures/entity/emission.png");
     private static final Identifier FRONT_GLOW = Tmu.id("textures/entity/front_emission.png");
     private static final Identifier SIDE_GLOW = Tmu.id("textures/entity/side_emission.png");
     private static final Identifier BACK_GLOW = Tmu.id("textures/entity/back_emission.png");
@@ -44,13 +43,6 @@ final class CrystalRenderer implements BlockEntityRenderer<TmuEntity, CrystalRen
     }
 
     @Override public void submit(State state, PoseStack pose, SubmitNodeCollector collector, CameraRenderState camera) {
-        collector.submitCustomGeometry(pose, RenderTypes.eyes(GLOW), (base, glow) -> {
-            vertex(glow, base, .18f, .719f, .18f, 0, 0, 0, 1, 0, LightTexture.FULL_BRIGHT);
-            vertex(glow, base, .18f, .719f, .82f, 0, 1, 0, 1, 0, LightTexture.FULL_BRIGHT);
-            vertex(glow, base, .82f, .719f, .82f, 1, 1, 0, 1, 0, LightTexture.FULL_BRIGHT);
-            vertex(glow, base, .82f, .719f, .18f, 1, 0, 0, 1, 0, LightTexture.FULL_BRIGHT);
-        });
-
         pose.pushPose();
         pose.translate(.5, 0, .5);
         pose.mulPose(Axis.YP.rotationDegrees(180 - state.facing.toYRot()));
