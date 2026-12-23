@@ -7,9 +7,15 @@ import com.mojang.logging.LogUtils;
 import java.io.InputStreamReader;
 import java.math.BigDecimal;
 import java.math.BigInteger;
-import java.math.MathContext;
 import java.math.RoundingMode;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import net.minecraft.core.Registry;
@@ -23,7 +29,10 @@ import net.minecraft.world.item.GameMasterBlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.crafting.AbstractCookingRecipe;
+import net.minecraft.world.item.crafting.BlastingRecipe;
+import net.minecraft.world.item.crafting.CampfireCookingRecipe;
+import net.minecraft.world.item.crafting.SmeltingRecipe;
+import net.minecraft.world.item.crafting.SmokingRecipe;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeManager;
 import net.minecraft.world.item.crafting.ShapedRecipe;
@@ -35,7 +44,9 @@ public final class Prices {
     public static final int UNITS_PER_TMU = 16;
     static final long MAX_ADMIN_TMU = Long.MAX_VALUE / UNITS_PER_TMU;
     public static final String GENERATED = "tmu_generated";
-    private static Map<ResourceLocation, Long> defaultPrices = Map.of();
+    private static Map<ResourceLocation, Long> referencePrices = Map.of();
+    private static List<RecipePricing.Recipe<ResourceLocation>> recipes = List.of();
+    private static List<String> unsupportedRecipes = List.of();
     private static Map<ResourceLocation, Long> prices = Map.of();
     private static Map<ResourceLocation, Long> unlockPrices = Map.of();
     private static int revision;
@@ -43,7 +54,9 @@ public final class Prices {
     private Prices() {}
 
     static void reset() {
-        defaultPrices = Map.of();
+        referencePrices = Map.of();
+        recipes = List.of();
+        unsupportedRecipes = List.of();
         prices = Map.of();
         unlockPrices = Map.of();
         revision++;
@@ -154,45 +167,78 @@ public final class Prices {
         }
         references.put(Tmu.FRAGMENTITE.get(), BigDecimal.valueOf(50));
 
-        var derived = new HashMap<>(references);
-        var recipes = manager.getRecipes().stream().filter(Prices::supportedRecipe)
-                .sorted(java.util.Comparator.comparing(Recipe::getId)).toList();
-        // Price only chains traceable to fixed references. Each pass reads the previous snapshot.
-        for (int depth = 0; depth < 8; depth++) {
-            var next = new HashMap<>(derived);
-            for (var recipe : recipes) {
-                ItemStack output = recipe.getResultItem();
-                if (!supportedStack(output) || output.isDamaged() || generated(output) || references.containsKey(output.getItem())) continue;
-                BigDecimal cost = recipeCost(recipe, derived);
-                if (cost.signum() > 0) next.merge(output.getItem(), cost, BigDecimal::min);
+        var fixed = new HashMap<ResourceLocation, Long>();
+        references.forEach((item, raw) -> {
+            try {
+                fixed.put(ForgeRegistries.ITEMS.getKey(item), quantize(raw));
+            } catch (ArithmeticException exception) {
+                LogUtils.getLogger().warn("Reference price outside the TMU balance range for {}", ForgeRegistries.ITEMS.getKey(item));
             }
-            if (next.equals(derived)) break;
-            derived = next;
-        }
-
-        var resolved = new HashMap<ResourceLocation, Long>();
-        derived.forEach((item, raw) -> {
-            long units = quantize(raw);
-            if (units <= 0) return;
-            var id = ForgeRegistries.ITEMS.getKey(item);
-            resolved.put(id, units);
         });
-        defaultPrices = Map.copyOf(resolved);
+        referencePrices = Map.copyOf(fixed);
+
+        var supported = new ArrayList<RecipePricing.Recipe<ResourceLocation>>();
+        var skipped = new ArrayList<String>();
+        for (var holder : manager.getRecipes().stream().sorted(Comparator.comparing(holder -> holder.getId())).toList()) {
+            String id = holder.getId().toString();
+            try {
+                supported.add(readRecipe(id, holder));
+            } catch (IllegalArgumentException exception) {
+                skipped.add(id + "\t\t" + exception.getMessage());
+            } catch (RuntimeException exception) {
+                skipped.add(id + "\t\tfailed_to_inspect");
+                LogUtils.getLogger().warn("Could not inspect TMU recipe {}", id, exception);
+            }
+        }
+        recipes = List.copyOf(supported);
+        unsupportedRecipes = List.copyOf(skipped);
         applyAdministrativePrices(TmuPriceData.get(server));
-        LogUtils.getLogger().info("TMU prices loaded: {} items ({} fixed references, {} live ProjectE values)",
-                prices.size(), references.size(), live.size());
     }
 
     static void applyAdministrativePrices(TmuPriceData data) {
-        var resolved = new HashMap<>(defaultPrices);
-        data.applyTo(resolved);
+        var effective = new HashMap<>(referencePrices);
+        data.applyTo(effective);
+        var result = RecipePricing.solve(effective, recipes);
+        effective.putAll(result.inferred());
+        effective.values().removeIf(price -> price <= 0);
+
         var forUnlock = new HashMap<ResourceLocation, Long>();
-        resolved.forEach((id, units) -> {
+        effective.forEach((id, units) -> {
             if (commercialItem(ForgeRegistries.ITEMS.getValue(id))) forUnlock.put(id, units);
         });
-        prices = Map.copyOf(resolved);
+        prices = Map.copyOf(effective);
         unlockPrices = Map.copyOf(forUnlock);
         revision++;
+        writeRecipeAudit(result, data);
+    }
+
+    private static void writeRecipeAudit(RecipePricing.Result<ResourceLocation> result, TmuPriceData data) {
+        long foreign = result.inferred().keySet().stream()
+                .filter(id -> !id.getNamespace().equals("minecraft") && !id.getNamespace().equals(Tmu.ID)).count();
+        var rows = new ArrayList<String>();
+        rows.add("recipe\toutput\tstatus\tprice_tmu");
+        unsupportedRecipes.forEach(row -> rows.add(row + "\t"));
+        var overrides = new HashMap<ResourceLocation, Long>();
+        data.applyTo(overrides);
+        for (var recipe : recipes) {
+            var output = recipe.output();
+            String status;
+            if (overrides.containsKey(output) || referencePrices.containsKey(output)) status = "fixed_price";
+            else if (result.unsafe().contains(output)) status = "unsafe_cycle_or_trade";
+            else if (result.inferred().containsKey(output)) status = "output_priced";
+            else status = "no_safe_price";
+            long units = price(output);
+            String quoted = units > 0 ? BigDecimal.valueOf(units).divide(BigDecimal.valueOf(16)).toPlainString() : "";
+            rows.add(recipe.id() + "\t" + output + "\t" + status + "\t" + quoted);
+        }
+        LogUtils.getLogger().info("TMU prices loaded: {} items; {} recipes analyzed ({} supported, {} skipped), {} items inferred ({} from other mods), {} unsafe inference(s)",
+                prices.size(), recipes.size() + unsupportedRecipes.size(), recipes.size(), unsupportedRecipes.size(),
+                result.inferred().size(), foreign, result.unsafe().size());
+        try {
+            Files.write(Path.of("tmu-recipe-prices.tsv"), rows, StandardCharsets.UTF_8);
+        } catch (IOException exception) {
+            LogUtils.getLogger().warn("Unable to write the TMU recipe price audit", exception);
+        }
     }
 
     static void applyOverrides(JsonObject overrides, Map<Item, BigDecimal> references) {
@@ -214,27 +260,53 @@ public final class Prices {
         });
     }
 
-    private static boolean supportedRecipe(Recipe<?> recipe) {
-        return recipe instanceof ShapedRecipe || recipe instanceof ShapelessRecipe
-                || recipe instanceof AbstractCookingRecipe || recipe instanceof StonecutterRecipe;
+    static RecipePricing.Recipe<ResourceLocation> readRecipe(String id, Recipe<?> recipe) {
+        RecipeCostProvider.Cost cost;
+        if (recipe instanceof RecipeCostProvider provider) {
+            cost = provider.tmuRecipeCost().orElseThrow(() -> new IllegalArgumentException("custom_recipe_without_fixed_cost"));
+        } else {
+            Class<?> type = recipe.getClass();
+            if (type != ShapedRecipe.class && type != ShapelessRecipe.class && type != SmeltingRecipe.class
+                    && type != BlastingRecipe.class && type != SmokingRecipe.class && type != CampfireCookingRecipe.class
+                    && type != StonecutterRecipe.class) throw new IllegalArgumentException("unsupported_recipe_type");
+            var groups = new ArrayList<List<ItemStack>>();
+            for (var ingredient : recipe.getIngredients()) {
+                if (ingredient.isEmpty()) continue;
+                if (!ingredient.isSimple()) throw new IllegalArgumentException("stateful_ingredient");
+                // Standard recipes consume one item per occupied slot, even when a display stack contains more.
+                groups.add(java.util.Arrays.stream(ingredient.getItems())
+                        .map(stack -> new ItemStack(stack.getItem())).filter(ingredient::test).toList());
+            }
+            cost = new RecipeCostProvider.Cost(groups, recipe.getResultItem());
+        }
+        return normalizedRecipe(id, cost);
     }
 
-    private static BigDecimal recipeCost(Recipe<?> recipe, Map<Item, BigDecimal> known) {
-        BigDecimal total = BigDecimal.ZERO;
-        for (var ingredient : recipe.getIngredients()) {
-            if (ingredient.isEmpty()) continue;
-            BigDecimal cheapest = null;
-            var possibilities = ingredient.getItems();
-            if (possibilities.length == 0) return BigDecimal.ZERO;
-            for (var option : possibilities) {
-                BigDecimal raw = known.get(option.getItem());
-                if (raw == null || raw.signum() <= 0 || !supportedStack(option) || option.isDamaged()
-                        || generated(option) || option.hasCraftingRemainingItem()) return BigDecimal.ZERO;
-                cheapest = cheapest == null ? raw : cheapest.min(raw);
-            }
-            total = total.add(cheapest);
+    static RecipePricing.Recipe<ResourceLocation> normalizedRecipe(String id, RecipeCostProvider.Cost cost) {
+        var output = cost.result();
+        if (output.isEmpty() || !validIngredient(output) || !commercialItem(output.getItem())) {
+            throw new IllegalArgumentException("unsupported_result");
         }
-        return total.divide(BigDecimal.valueOf(recipe.getResultItem().getCount()), MathContext.DECIMAL128);
+        if (cost.inputs().isEmpty()) throw new IllegalArgumentException("unknown_inputs");
+
+        var groups = new ArrayList<List<RecipePricing.Option<ResourceLocation>>>();
+        for (var group : cost.inputs()) {
+            var options = new ArrayList<RecipePricing.Option<ResourceLocation>>();
+            for (var stack : group) {
+                if (stack.hasCraftingRemainingItem()) throw new IllegalArgumentException("returned_or_reusable_input");
+                if (validIngredient(stack)) {
+                    options.add(new RecipePricing.Option<>(ForgeRegistries.ITEMS.getKey(stack.getItem()), stack.getCount()));
+                }
+            }
+            if (options.isEmpty()) throw new IllegalArgumentException("unsupported_ingredient");
+            groups.add(List.copyOf(options));
+        }
+        return new RecipePricing.Recipe<>(id, List.copyOf(groups), ForgeRegistries.ITEMS.getKey(output.getItem()), output.getCount());
+    }
+
+    private static boolean validIngredient(ItemStack stack) {
+        return supportedStack(stack) && !stack.isDamaged() && !generated(stack) && !restrictedItem(stack.getItem())
+                && ForgeRegistries.ITEMS.getKey(stack.getItem()) != null;
     }
 
     // Sixteenths preserve the exact 3/4 return on prices quantized to quarters.
@@ -244,7 +316,7 @@ public final class Prices {
                 ? raw
                 : raw.divide(BigDecimal.valueOf(5), 0, RoundingMode.HALF_UP).multiply(BigDecimal.valueOf(5));
         BigDecimal quarters = price.multiply(BigDecimal.valueOf(4)).stripTrailingZeros();
-        // Exclude fractional recipes that cannot be priced and redeemed exactly.
+        // Preserve the existing quarter-TMU reference and datapack values.
         return quarters.scale() > 0 ? 0 : quarters.multiply(BigDecimal.valueOf(4)).longValueExact();
     }
 
