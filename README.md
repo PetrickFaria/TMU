@@ -1,10 +1,10 @@
 # Transmutação Universal
 
-Mod 1.21.11-neoforge-1.0.0 para **Minecraft Java 1.21.11**, **NeoForge 21.11.48** e **Java 21**. As versões Forge estão disponíveis para [1.19.2](https://github.com/PetrickFaria/TMU/releases/tag/v1.9.0), [1.21.11](https://github.com/PetrickFaria/TMU/releases/tag/v1.21.11-1.0.0) e [26.4.1](https://github.com/PetrickFaria/TMU/releases/tag/v26.4.1-1.1.0).
+Mod 1.21.11-neoforge-1.0.1 para **Minecraft Java 1.21.11**, **NeoForge 21.11.48** e **Java 21**. As versões Forge estão disponíveis para [1.19.2](https://github.com/PetrickFaria/TMU/releases/tag/v1.9.0), [1.21.11](https://github.com/PetrickFaria/TMU/releases/tag/v1.21.11-1.0.0) e [26.4.1](https://github.com/PetrickFaria/TMU/releases/tag/v26.4.1-1.1.0).
 
 ## Instalação e uso
 
-Coloque `tmu-1.21.11-neoforge-1.0.0.jar` em `mods/` no cliente e no servidor NeoForge. O ProjectE é opcional. Quando instalado no servidor, o TMU também usa o EMC de itens registrados que ainda precisam de uma referência.
+Coloque `tmu-1.21.11-neoforge-1.0.1.jar` em `mods/` no cliente e no servidor NeoForge. O ProjectE é opcional. Quando instalado no servidor, o TMU também usa o EMC de itens registrados que ainda precisam de uma referência.
 
 Monte o TMU com quatro blocos de obsidiana, duas barras de ouro, dois pós de redstone e um fragmento de ametista na seguinte configuração.
 
@@ -29,6 +29,8 @@ O cristal permanece amarelo vivo com qualquer saldo. Com saldo zero, fica imóve
 Coloque manualmente uma abóbora esculpida ou uma lanterna de abóbora sobre a estrutura de ferro do golem. O servidor pode transformá-lo em Golem Arcano quando a distância tridimensional entre o centro físico da criatura e o centro do bloco TMU for de até 7 blocos. Cada transformação bem-sucedida consome **1.000.000 TMU** do jogador que colocou a abóbora. A rotação e as partículas do cristal passam a refletir o saldo restante. Golems de aldeias, de dispensadores ou sem criador registrado continuam como Golems de Ferro.
 
 A transformação preserva o nome, a posição, a orientação e o criador. A descarga dourada é um efeito visual acompanhado de um trovão do Minecraft. O Golem Arcano tem 500 pontos de vida, usa o comportamento de proteção do Golem de Ferro e causa duas vezes o dano de cada golpe antes das reduções do alvo. Ao carregar um Golem Arcano com a vida máxima de 1.000 da versão 1.7.0, o jogo reduz a vida máxima para 500 e preserva o percentual de vida atual.
+
+O Golem Arcano usa a camada de modelo do Golem de Ferro com suas próprias texturas douradas e runas. No cliente, o Fresh Animations pode aplicar suas animações a essa camada por meio do Entity Model Features e do Entity Texture Features. Ambos são opcionais.
 
 ## Atualização de mundos anteriores
 

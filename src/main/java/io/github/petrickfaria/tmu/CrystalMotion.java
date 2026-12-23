@@ -15,8 +15,13 @@ public final class CrystalMotion {
 
     public void setBalance(long wholeTmu) {
         int stage = stage(wholeTmu);
-        if (stage == 0 || stage == 6) {
-            target = stage == 0 ? 0 : 1;
+        if (stage == 0) {
+            target = intensity = previousIntensity = 0;
+            previousAngle = angle;
+            return;
+        }
+        if (stage == 6) {
+            target = 1;
             return;
         }
         int start = (stage - 1) * BAND;

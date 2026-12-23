@@ -138,14 +138,10 @@ public final class TmuBalanceGameTests {
         }
         check(still.intensity(1) == 0 && still.angle(1) == 0 && still.particleRate() == 0,
                 "Another observer inherited the first observer's crystal");
-        motion.setBalance(0);
-        check(motion.particleRate() == 0 && motion.intensity(1) == 1, "Emissions did not stop or crystal faded instantly");
-        for (int tick = 0; tick < 50; tick++) {
-            motion.tick();
-            float delta = Mth.wrapDegrees(motion.angle(1) - motion.angle(0));
-            check(delta >= 0 && delta <= 45, "Spending caused a reverse spin or phase reset");
-        }
         float stopped = motion.angle(1);
+        motion.setBalance(0);
+        check(motion.particleRate() == 0 && motion.intensity(.5f) == 0 && motion.angle(.5f) == stopped,
+                "Spending the whole balance did not immediately stop the crystal at its current angle");
         motion.tick();
         check(motion.intensity(1) == 0 && motion.angle(1) == stopped, "Crystal did not come to a full stop");
 

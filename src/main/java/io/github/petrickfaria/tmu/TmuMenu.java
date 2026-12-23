@@ -202,9 +202,11 @@ public final class TmuMenu extends AbstractContainerMenu {
     public Identifier selection() { return snapshot == null ? null : snapshot.selected(); }
     public List<Packets.Entry> catalog() { return snapshot == null ? List.of() : snapshot.catalog(); }
     public int catalogOrder() { return catalogOrder; }
-    public void snapshot(Packets.Snapshot update) {
+    public boolean snapshot(Packets.Snapshot update) {
+        if (snapshot != null && !snapshot.session().equals(update.session())) return false;
         if (snapshot == null) catalogOrder = update.catalogOrder();
-        if (snapshot == null || snapshot.session().equals(update.session())) snapshot = update;
+        snapshot = update;
+        return true;
     }
 
     public void requestUnlock(Packets.Entry entry) {

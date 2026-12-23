@@ -1,7 +1,10 @@
 package io.github.petrickfaria.tmu.client;
 
+import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.math.Axis;
 import net.minecraft.core.Direction;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -13,6 +16,9 @@ import io.github.petrickfaria.tmu.Tmu;
 import io.github.petrickfaria.tmu.TmuEntity;
 import io.github.petrickfaria.tmu.TmuBlock;
 import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.rendertype.RenderSetup;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
@@ -20,6 +26,20 @@ import net.minecraft.resources.Identifier;
 
 final class CrystalRenderer implements BlockEntityRenderer<TmuEntity, CrystalRenderer.State> {
     private static final Identifier CRYSTAL = Tmu.id("textures/entity/crystal.png");
+    static final RenderPipeline OPAQUE_CRYSTAL = RenderPipeline.builder(RenderPipelines.MATRICES_FOG_SNIPPET)
+            .withLocation(Tmu.id("pipeline/opaque_crystal"))
+            .withVertexShader("core/entity")
+            .withFragmentShader("core/entity")
+            .withShaderDefine("EMISSIVE")
+            .withShaderDefine("NO_OVERLAY")
+            .withShaderDefine("NO_CARDINAL_LIGHTING")
+            .withSampler("Sampler0")
+            .withVertexFormat(DefaultVertexFormat.NEW_ENTITY, VertexFormat.Mode.QUADS)
+            .withDepthWrite(true)
+            .withoutBlend()
+            .build();
+    private static final RenderType CRYSTAL_BODY = RenderType.create("tmu_crystal",
+            RenderSetup.builder(OPAQUE_CRYSTAL).withTexture("Sampler0", CRYSTAL).createRenderSetup());
     private static final Identifier GLOW = Tmu.id("textures/entity/emission.png");
     private static final Identifier FRONT_GLOW = Tmu.id("textures/entity/front_emission.png");
     private static final Identifier SIDE_GLOW = Tmu.id("textures/entity/side_emission.png");
@@ -66,8 +86,8 @@ final class CrystalRenderer implements BlockEntityRenderer<TmuEntity, CrystalRen
         pose.pushPose();
         pose.translate(.5, 1.2, .5);
         pose.mulPose(Axis.YP.rotationDegrees(state.angle));
-        // The texture supplies the shading. The emissive pass keeps it independent of world lighting.
-        collector.submitCustomGeometry(pose, RenderTypes.eyes(CRYSTAL), this::crystal);
+        // The facets get their shading from the texture and occlude geometry behind them.
+        collector.submitCustomGeometry(pose, CRYSTAL_BODY, this::crystal);
         pose.popPose();
     }
 

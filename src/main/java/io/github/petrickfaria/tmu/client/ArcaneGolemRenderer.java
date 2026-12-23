@@ -3,6 +3,8 @@ package io.github.petrickfaria.tmu.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
+import net.minecraft.client.model.animal.golem.IronGolemModel;
+import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.state.IronGolemRenderState;
 import net.minecraft.client.renderer.state.CameraRenderState;
@@ -18,13 +20,14 @@ import net.minecraft.client.renderer.entity.layers.EyesLayer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
 
-final class ArcaneGolemRenderer extends MobRenderer<ArcaneGolem, IronGolemRenderState, ArcaneGolemModel> {
+final class ArcaneGolemRenderer extends MobRenderer<ArcaneGolem, IronGolemRenderState, IronGolemModel> {
     private static final Identifier BODY = Tmu.id("textures/entity/arcane_golem/body.png");
     private static final RenderType RUNES = RenderTypes.eyes(Tmu.id("textures/entity/arcane_golem/runes.png"));
     private static final RenderType AURA = RenderTypes.entityTranslucentEmissive(Tmu.id("textures/entity/arcane_circle.png"));
 
     ArcaneGolemRenderer(EntityRendererProvider.Context context) {
-        super(context, new ArcaneGolemModel(context.bakeLayer(ArcaneGolemModel.LAYER)), .7f);
+        // Bake a separate instance from the vanilla layer so CEM packs can replace its rig and animations.
+        super(context, new IronGolemModel(context.bakeLayer(ModelLayers.IRON_GOLEM)), .7f);
         addLayer(new EyesLayer<>(this) {
             @Override public RenderType renderType() { return RUNES; }
         });
