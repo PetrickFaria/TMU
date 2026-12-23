@@ -1,10 +1,7 @@
 package io.github.petrickfaria.tmu.client;
 
-import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.math.Axis;
 import net.minecraft.core.Direction;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -16,8 +13,6 @@ import io.github.petrickfaria.tmu.Tmu;
 import io.github.petrickfaria.tmu.TmuEntity;
 import io.github.petrickfaria.tmu.TmuBlock;
 import net.minecraft.client.renderer.LightTexture;
-import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
@@ -25,21 +20,8 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
 
 final class CrystalRenderer implements BlockEntityRenderer<TmuEntity, CrystalRenderer.State> {
-    private static final Identifier CRYSTAL = Tmu.id("textures/entity/crystal.png");
-    static final RenderPipeline OPAQUE_CRYSTAL = RenderPipeline.builder(RenderPipelines.MATRICES_FOG_SNIPPET)
-            .withLocation(Tmu.id("pipeline/opaque_crystal"))
-            .withVertexShader("core/entity")
-            .withFragmentShader("core/entity")
-            .withShaderDefine("EMISSIVE")
-            .withShaderDefine("NO_OVERLAY")
-            .withShaderDefine("NO_CARDINAL_LIGHTING")
-            .withSampler("Sampler0")
-            .withVertexFormat(DefaultVertexFormat.NEW_ENTITY, VertexFormat.Mode.QUADS)
-            .withDepthWrite(true)
-            .withoutBlend()
-            .build();
-    private static final RenderType CRYSTAL_BODY = RenderType.create("tmu_crystal",
-            RenderSetup.builder(OPAQUE_CRYSTAL).withTexture("Sampler0", CRYSTAL).createRenderSetup());
+    // Use Minecraft's opaque pass so shader packs route the crystal through their solid entity pass.
+    private static final RenderType CRYSTAL_BODY = RenderTypes.entitySolid(Tmu.id("textures/entity/crystal.png"));
     private static final Identifier GLOW = Tmu.id("textures/entity/emission.png");
     private static final Identifier FRONT_GLOW = Tmu.id("textures/entity/front_emission.png");
     private static final Identifier SIDE_GLOW = Tmu.id("textures/entity/side_emission.png");
@@ -97,16 +79,15 @@ final class CrystalRenderer implements BlockEntityRenderer<TmuEntity, CrystalRen
             double end = Math.PI * .5 * (side + 1);
             float x1 = (float) Math.cos(start) * RADIUS, z1 = (float) Math.sin(start) * RADIUS;
             float x2 = (float) Math.cos(end) * RADIUS, z2 = (float) Math.sin(end) * RADIUS;
-            float nx = (x1 + x2) * 3.2f, nz = (z1 + z2) * 3.2f;
             float u0 = (16 * side + .5f) / 64f, u1 = (16 * (side + 1) - .5f) / 64f;
-            crystalVertex(crystal, transform, 0, HALF_HEIGHT, 0, u0, 0, nx, .32f, nz);
-            crystalVertex(crystal, transform, x2, 0, z2, u1, .49f, nx, .32f, nz);
-            crystalVertex(crystal, transform, x1, 0, z1, u0, .49f, nx, .32f, nz);
-            crystalVertex(crystal, transform, x1, 0, z1, u0, .49f, nx, .32f, nz);
-            crystalVertex(crystal, transform, x1, 0, z1, u0, .51f, nx, -.32f, nz);
-            crystalVertex(crystal, transform, x2, 0, z2, u1, .51f, nx, -.32f, nz);
-            crystalVertex(crystal, transform, 0, -HALF_HEIGHT, 0, u0, 1, nx, -.32f, nz);
-            crystalVertex(crystal, transform, 0, -HALF_HEIGHT, 0, u0, 1, nx, -.32f, nz);
+            crystalVertex(crystal, transform, 0, HALF_HEIGHT, 0, u0, 0);
+            crystalVertex(crystal, transform, x2, 0, z2, u1, .49f);
+            crystalVertex(crystal, transform, x1, 0, z1, u0, .49f);
+            crystalVertex(crystal, transform, x1, 0, z1, u0, .49f);
+            crystalVertex(crystal, transform, x1, 0, z1, u0, .51f);
+            crystalVertex(crystal, transform, x2, 0, z2, u1, .51f);
+            crystalVertex(crystal, transform, 0, -HALF_HEIGHT, 0, u0, 1);
+            crystalVertex(crystal, transform, 0, -HALF_HEIGHT, 0, u0, 1);
         }
     }
 
@@ -125,9 +106,8 @@ final class CrystalRenderer implements BlockEntityRenderer<TmuEntity, CrystalRen
     }
 
     private void crystalVertex(VertexConsumer buffer, PoseStack.Pose pose, float x, float y, float z,
-                               float u, float v, float nx, float ny, float nz) {
-        buffer.addVertex(pose, x, y, z).setColor(255, 255, 232, 255).setUv(u, v)
-                .setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightTexture.FULL_BRIGHT)
-                .setNormal(pose, nx, ny, nz);
+                               float u, float v) {
+        // An upward normal stays constant during Y rotation. The opaque PNG shades each facet.
+        vertex(buffer, pose, x, y, z, u, v, 0, 1, 0, LightTexture.FULL_BRIGHT);
     }
 }
