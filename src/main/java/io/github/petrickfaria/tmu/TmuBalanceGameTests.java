@@ -97,6 +97,7 @@ public final class TmuBalanceGameTests {
         check(small.deposit(generatedTool.copy()) && small.balance() == 6 && small.wholeBalance() == 0,
                 "Sub-TMU value did not settle as zero with a retained remainder");
         var reloaded = TmuPlayerData.load(data.save(new CompoundTag())).account(id);
+        reloaded.setPaidDiscovery(false);
         check(reloaded.deposit(wornTool.copy()) && reloaded.wholeBalance() == 1
                 && reloaded.balance() == 14, "Reload or mixed provenance lost the rounding remainder");
         check(reloaded.deposit(new ItemStack(Items.DIRT)) && reloaded.produce(DIRT, 0) == 1
@@ -105,6 +106,7 @@ public final class TmuBalanceGameTests {
 
         changes.clear();
         var tracked = new TmuAccount(() -> {}, changes::add);
+        tracked.setPaidDiscovery(false);
         check(tracked.deposit(generatedTool.copy()) && changes.isEmpty(), "Hidden residue sent a redundant visual update");
         tracked.deposit(wornTool.copy());
         tracked.deposit(new ItemStack(Items.DIRT));

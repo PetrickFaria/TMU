@@ -66,12 +66,25 @@ abstract class TmuContainerScreen extends AbstractContainerScreen<TmuMenu> {
                        int maxWidth, float maxScale, int color, boolean centered) {
         int actualWidth = font.width(text);
         float scale = Math.min(maxScale, maxWidth / (float) Math.max(1, actualWidth));
+        float minScale = maxScale * .85f;
+        if (scale < minScale) {
+            int limit = (int) (maxWidth / minScale) - font.width("…");
+            text = Component.literal(font.plainSubstrByWidth(text.getString(), Math.max(0, limit)).stripTrailing() + "…");
+            actualWidth = font.width(text);
+            scale = minScale;
+        }
         var pose = graphics.pose();
         pose.pushMatrix();
         pose.translate(x - (centered ? actualWidth * scale / 2f : 0), y);
         pose.scale(scale);
         graphics.drawString(font, text, 0, 0, color, false);
         pose.popMatrix();
+    }
+
+    protected void itemTooltip(GuiGraphics graphics, ItemStack stack, int x, int y) {
+        graphics.setTooltipForNextFrame(font, getTooltipFromItem(minecraft, stack),
+                stack.getTooltipImage(), stack, x, y,
+                stack.get(net.minecraft.core.component.DataComponents.TOOLTIP_STYLE));
     }
 
     protected Component price(long units) {
@@ -133,10 +146,11 @@ abstract class TmuContainerScreen extends AbstractContainerScreen<TmuMenu> {
 
         protected boolean isFavorite() { return false; }
         protected boolean isDimmed() { return false; }
+        protected boolean isSelected() { return selected.getAsBoolean(); }
 
         protected void drawFace(GuiGraphics graphics) {
-            int row = !active || isDimmed() ? 54 : selected.getAsBoolean() ? 18 : isHoveredOrFocused() || accent ? 36 : 0;
-            if (active && isFavorite()) row = selected.getAsBoolean() ? 90 : 72;
+            int row = !active || isDimmed() ? 54 : isSelected() ? 18 : isHoveredOrFocused() || accent ? 36 : 0;
+            if (active && isFavorite()) row = isSelected() ? 90 : 72;
             int x = getX(), y = getY(), height = getHeight();
             graphics.blit(RenderPipelines.GUI_TEXTURED, BUTTONS, x, y, 0, row, 5, height, 5, 18, 24, 108);
             graphics.blit(RenderPipelines.GUI_TEXTURED, BUTTONS, x + 5, y, 5, row, getWidth() - 10, height, 14, 18, 24, 108);

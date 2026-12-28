@@ -19,6 +19,7 @@ public final class TmuMenu extends AbstractContainerMenu {
     static final int[] QUANTITIES = {1, 5, 10, 25, 50, Integer.MAX_VALUE};
     public static final int WIDTH = 294;
     public static final int HEIGHT = 234;
+    public static final int DEFAULT_CATALOG_ORDER = 4;
     public static final int INPUT_X = 51;
     public static final int MACHINE_Y = 104;
     public static final int OUTPUT_X = 160;
@@ -40,7 +41,7 @@ public final class TmuMenu extends AbstractContainerMenu {
     private int sentPriceRevision = -1;
     private boolean sentFullCatalog;
     private Packets.Snapshot snapshot;
-    private int catalogOrder;
+    private int catalogOrder = DEFAULT_CATALOG_ORDER;
 
     TmuMenu(int id, Inventory inventory, BlockPos pos, TmuEntity machine) {
         super(Tmu.MENU.get(), id);
@@ -197,7 +198,7 @@ public final class TmuMenu extends AbstractContainerMenu {
         return false;
     }
 
-    public boolean paidDiscovery() { return snapshot != null && snapshot.paidDiscovery(); }
+    public boolean paidDiscovery() { return snapshot == null || snapshot.paidDiscovery(); }
     public long balance() { return snapshot == null ? 0 : snapshot.balance(); }
     public Identifier selection() { return snapshot == null ? null : snapshot.selected(); }
     public List<Packets.Entry> catalog() { return snapshot == null ? List.of() : snapshot.catalog(); }

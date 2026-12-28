@@ -25,23 +25,23 @@ public final class Catalog {
         for (var entry : entries) {
             String label = name.apply(entry);
             if (needle.isEmpty() || normalized(label, locale).contains(needle)) {
-                matching.add(new NamedEntry(entry, label, matching.size()));
+                matching.add(new NamedEntry(entry, label, entry.locked() ? -1 : matching.size()));
             }
         }
         var collator = Collator.getInstance(locale);
         collator.setStrength(Collator.PRIMARY);
         Comparator<NamedEntry> byName = Comparator.comparing(NamedEntry::name, collator);
         Comparator<NamedEntry> byNameAndId = byName.thenComparing(item -> item.entry().id());
-        Comparator<NamedEntry> order = switch (sort) {
-            case 0 -> byName;
-            case 1 -> Comparator.comparingLong(item -> item.entry().cost());
-            default -> (left, right) -> left.entry().locked()
-                    ? byNameAndId.compare(left, right)
-                    : Integer.compare(left.discoveryOrder(), right.discoveryOrder());
-        };
-        Comparator<NamedEntry> groups = Comparator.comparing(item -> !item.entry().favorite());
-        if (sort == 2) groups = groups.thenComparing(item -> item.entry().locked());
-        matching.sort(groups.thenComparing(ascending ? order : order.reversed()));
+        Comparator<NamedEntry> groups = Comparator.comparing(item -> item.entry().locked() || !item.entry().favorite());
+        if (sort == 2) {
+            Comparator<NamedEntry> discovery = Comparator.comparingInt(NamedEntry::discoveryOrder);
+            Comparator<NamedEntry> chronological = ascending ? discovery.reversed() : discovery;
+            matching.sort(groups.thenComparing(item -> item.entry().locked()).thenComparing((left, right) ->
+                    left.entry().locked() ? byNameAndId.compare(left, right) : chronological.compare(left, right)));
+        } else {
+            Comparator<NamedEntry> order = sort == 0 ? byName : Comparator.comparingLong(item -> item.entry().cost());
+            matching.sort(groups.thenComparing(ascending ? order : order.reversed()));
+        }
         return matching.stream().map(NamedEntry::entry).toList();
     }
 

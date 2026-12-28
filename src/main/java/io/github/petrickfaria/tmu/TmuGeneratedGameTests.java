@@ -326,6 +326,7 @@ public final class TmuGeneratedGameTests {
 
     private static ItemStack generated(Item item, int count) {
         var account = new TmuAccount(() -> {});
+        account.setPaidDiscovery(false);
         ItemStack original = new ItemStack(item, count);
         require(account.deposit(original) && original.isEmpty(), "TMU did not accept original " + item);
         long cost = Prices.price(BuiltInRegistries.ITEM.getKey(item)) * count;

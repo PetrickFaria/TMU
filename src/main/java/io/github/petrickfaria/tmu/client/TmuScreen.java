@@ -34,7 +34,7 @@ public final class TmuScreen extends TmuContainerScreen {
 
     @Override protected void init() {
         super.init();
-        addRenderableWidget(new PanelButton(87, 55, 120, 36,
+        addRenderableWidget(new PanelButton(88, 55, 119, 36,
                 Component.translatable("screen.tmu.choose"), this::openCatalog, () -> false, true) {
             @Override public void renderContents(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
                 if (isHoveredOrFocused()) graphics.fill(getX() + 6, getY() + 4, getX() + getWidth() - 6, getY() + getHeight() - 4, 0x315c1a8f);
@@ -46,7 +46,7 @@ public final class TmuScreen extends TmuContainerScreen {
             int index = i;
             boolean all = i == labels.length;
             Component label = all ? Component.translatable("screen.tmu.all") : Component.literal(labels[i]);
-            quantities.add(button(45 + i * 34, 126, 32, 16, label, () -> buy(index), () -> false, all));
+            quantities.add(button(46 + i * 34, 127, 32, 16, label, () -> buy(index), () -> false, all));
         }
     }
 
@@ -70,9 +70,9 @@ public final class TmuScreen extends TmuContainerScreen {
         super.renderLabels(graphics, mouseX, mouseY);
         balanceBar(graphics);
         flowArrows(graphics);
-        fit(graphics, playerInventoryTitle, 26, 151, 100, .8f, CREAM, false);
-        fit(graphics, Component.translatable("screen.tmu.input"), 59, 94, 59, .75f, CREAM, true);
-        fit(graphics, Component.translatable("screen.tmu.output"), 210, 94, 105, .75f, CREAM, true);
+        fit(graphics, playerInventoryTitle, 18, 151, 46, .78f, CREAM, false);
+        fit(graphics, Component.translatable("screen.tmu.input"), 59, 95, 45, .72f, CREAM, true);
+        fit(graphics, Component.translatable("screen.tmu.output"), 210, 95, 110, .75f, CREAM, true);
 
         var entry = selection();
         if (entry == null) {
@@ -81,10 +81,20 @@ public final class TmuScreen extends TmuContainerScreen {
         } else {
             var item = stack(entry);
             icon(graphics, item, 95, 62, 23);
-            fit(graphics, item.getHoverName(), 123, 58, 77, 1, CREAM, false);
-            fit(graphics, Component.translatable("screen.tmu.cost_label", price(entry.cost())), 123, 69, 77, .83f, GOLD, false);
+            fit(graphics, item.getHoverName(), 124, 59, 77, .95f, CREAM, false);
+            fit(graphics, Component.translatable("screen.tmu.cost_label", price(entry.cost())), 124, 70, 77, .82f, GOLD, false);
         }
-        fit(graphics, Component.translatable("screen.tmu.choose"), 123, 80, 77, .73f, LILAC, false);
+        fit(graphics, Component.translatable("screen.tmu.choose"), 124, 81, 77, .73f, LILAC, false);
+    }
+
+    @Override public void render(GuiGraphics graphics, int x, int y, float partialTick) {
+        super.render(graphics, x, y, partialTick);
+        if (isHovering(89, 56, 116, 33, x, y)) {
+            var entry = selection();
+            if (entry != null) itemTooltip(graphics, stack(entry), x, y);
+        } else if (isHovering(76, 33, 142, 11, x, y)) {
+            graphics.setTooltipForNextFrame(font, price(menu.balance()), x, y);
+        }
     }
 
     private void balanceBar(GuiGraphics graphics) {

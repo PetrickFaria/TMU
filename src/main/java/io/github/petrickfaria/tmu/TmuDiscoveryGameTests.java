@@ -27,8 +27,11 @@ public final class TmuDiscoveryGameTests {
         var player = player(test, entity);
         var account = entity.openAccount(player);
         var menu = (TmuMenu) entity.createMenu(6, player.getInventory(), player);
-        check(send(menu, player, 1, Packets.Action.OPEN_CATALOG, null, 0)
-                && send(menu, player, 2, Packets.Action.SET_DISCOVERY_MODE, null, 1)
+        check(account.paidDiscovery() && account.catalogOrder() == 4
+                && send(menu, player, 1, Packets.Action.OPEN_CATALOG, null, 0)
+                && entry(menu, DIRT).locked() && menu.catalogEntries().size() == Prices.unlockPrices().size(),
+                "New player did not default to the complete paid catalog and newest-first discovery");
+        check(send(menu, player, 2, Packets.Action.SET_DISCOVERY_MODE, null, 1)
                 && send(menu, player, 3, Packets.Action.BACK, null, 0), "Cannot enable paid discovery");
         menu.setCarried(new ItemStack(Items.DIRT));
         menu.clicked(0, 0, ClickType.PICKUP, player);
@@ -57,8 +60,9 @@ public final class TmuDiscoveryGameTests {
         var entity = terminal(test, POS);
         var player = player(test, entity);
         var account = entity.openAccount(player);
+        account.setPaidDiscovery(false);
         var menu = (TmuMenu) entity.createMenu(1, player.getInventory(), player);
-        check(!account.paidDiscovery() && menu.catalogEntries().isEmpty(), "New catalog was not empty and traditional");
+        check(!account.paidDiscovery() && menu.catalogEntries().isEmpty(), "Traditional catalog was not empty");
         check(send(menu, player, 1, Packets.Action.OPEN_CATALOG, null, 0), "Catalog did not open");
         check(!unlock(menu, player, 2, DIRT, Prices.price(DIRT)), "Traditional mode accepted a paid unlock");
         check(send(menu, player, 3, Packets.Action.BACK, null, 0), "Catalog did not close");
@@ -156,6 +160,7 @@ public final class TmuDiscoveryGameTests {
         var account = first.openAccount(player);
         var menu = (TmuMenu) first.createMenu(3, player.getInventory(), player);
         var isolated = (TmuMenu) first.createMenu(4, another.getInventory(), another);
+        account.setPaidDiscovery(false);
         account.deposit(new ItemStack(Items.DIRT, 64));
         account.deposit(new ItemStack(Items.DIAMOND));
         check(account.select(DIRT) && account.toggleFavorite(DIRT), "Setup failed to record selection and favorite");
@@ -172,7 +177,7 @@ public final class TmuDiscoveryGameTests {
                 "Switching back lost progress, balance, selection or output");
         check(send(menu, player, 5, Packets.Action.SET_DISCOVERY_MODE, null, 1)
                 && send(isolated, another, 1, Packets.Action.OPEN_CATALOG, null, 0)
-                && isolated.catalogEntries().isEmpty() && !first.openAccount(another).paidDiscovery(),
+                && isolated.catalogEntries().size() == Prices.unlockPrices().size() && entry(isolated, DIRT).locked(),
                 "Mode or discoveries leaked to a different player");
 
         var rebuilt = player(test, second);
@@ -188,9 +193,22 @@ public final class TmuDiscoveryGameTests {
                 && saved.balance() == remaining && DIRT.equals(saved.selection()) && saved.isFavorite(DIRT)
                 && Prices.generated(saved.output().getItem(0)), "Saved account did not restore progression and mode");
         var emptySettings = new TmuPlayerData();
-        emptySettings.account(player.getUUID()).setPaidDiscovery(true);
-        check(TmuPlayerData.load(emptySettings.save(new CompoundTag())).account(player.getUUID()).paidDiscovery(),
-                "Mode-only account was not saved");
+        emptySettings.account(player.getUUID()).setPaidDiscovery(false);
+        emptySettings.account(player.getUUID()).setCatalogOrder(0);
+        var settingsOnly = TmuPlayerData.load(emptySettings.save(new CompoundTag())).account(player.getUUID());
+        check(!settingsOnly.paidDiscovery() && settingsOnly.catalogOrder() == 0,
+                "Explicit original defaults were not persisted on an otherwise empty account");
+        var older = new CompoundTag();
+        older.putBoolean("PaidDiscovery", true);
+        older.putInt("CatalogOrder", 3);
+        settingsOnly.load(older);
+        check(settingsOnly.paidDiscovery() && settingsOnly.catalogOrder() == 3,
+                "Persisted values from the previous format were lost");
+        var noPreference = new CompoundTag();
+        noPreference.putLong("Balance", 16);
+        settingsOnly.load(noPreference);
+        check(settingsOnly.paidDiscovery() && settingsOnly.catalogOrder() == 4 && settingsOnly.balance() == 16,
+                "An existing account without saved preferences did not receive the new defaults");
         test.succeed();
     }
 
@@ -207,7 +225,7 @@ public final class TmuDiscoveryGameTests {
         var ascending = List.of(List.of(favorite, fragment, diamond, granite),
                 List.of(favorite, granite, fragment, diamond), List.of(favorite, diamond, fragment, granite));
         var descending = List.of(List.of(favorite, granite, diamond, fragment),
-                List.of(favorite, diamond, fragment, granite), List.of(favorite, diamond, granite, fragment));
+                List.of(favorite, diamond, fragment, granite), List.of(favorite, diamond, fragment, granite));
         for (int sort = 0; sort < 3; sort++) {
             check(Catalog.view(entries, "", sort, true, locale, row -> names.get(row.id())).equals(ascending.get(sort))
                     && Catalog.view(entries, "", sort, false, locale, row -> names.get(row.id())).equals(descending.get(sort)),

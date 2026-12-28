@@ -39,6 +39,7 @@ public final class TmuGameTests {
         var player = test.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
         player.setPos(entity.getBlockPos().getX() + .5, entity.getBlockPos().getY(), entity.getBlockPos().getZ() + .5);
         var account = entity.openAccount(player);
+        account.setPaidDiscovery(false);
         var menu = (TmuMenu) entity.createMenu(1, player.getInventory(), player);
         var second = (TmuMenu) entity.createMenu(2, player.getInventory(), player);
         check(menu.slots.size() == 42 && menu.stillValid(player), "Menu failed to bind its six TMU and 36 player slots");
@@ -69,6 +70,7 @@ public final class TmuGameTests {
         var second = nearbyPlayer(test, machine);
         var account = machine.openAccount(first);
         var separate = machine.openAccount(second);
+        account.setPaidDiscovery(false);
         account.deposit(new ItemStack(Items.DIRT));
         account.deposit(new ItemStack(Tmu.FRAGMENTITE.get()));
         var main = (TmuMenu) machine.createMenu(17, first.getInventory(), first);
@@ -160,6 +162,7 @@ public final class TmuGameTests {
 
     public static void outputCapacityAndPenalty(GameTestHelper test) {
         var account = new TmuAccount(() -> {});
+        account.setPaidDiscovery(false);
         check(account.produce(DIRT, 5) == 0, "Undiscovered item minted");
         account.deposit(new ItemStack(Items.DIRT));
         ItemStack fragments = new ItemStack(Tmu.FRAGMENTITE.get(), 20);
@@ -175,6 +178,7 @@ public final class TmuGameTests {
 
     public static void nonStackableAndQuantities(GameTestHelper test) {
         var account = new TmuAccount(() -> {});
+        account.setPaidDiscovery(false);
         account.deposit(new ItemStack(Items.SADDLE));
         account.deposit(new ItemStack(Tmu.FRAGMENTITE.get(), 64));
         account.deposit(new ItemStack(Items.DIAMOND, 12));
@@ -194,11 +198,13 @@ public final class TmuGameTests {
     public static void persistenceAndLegacyMigration(GameTestHelper test) {
         var terminal = machine(test);
         var old = new TmuAccount(() -> {});
+        old.setPaidDiscovery(false);
         old.deposit(new ItemStack(Items.DIRT, 21));
         old.deposit(new ItemStack(Tmu.FRAGMENTITE.get(), 5));
         old.produce(FRAG, 0);
         check(old.select(FRAG) && old.toggleFavorite(DIRT), "Could not prepare a 1.3.0 save");
         var legacy = old.save(new net.minecraft.nbt.CompoundTag());
+        legacy.remove("PaidDiscovery");
         legacy.putString("LegacySource", java.util.UUID.randomUUID().toString());
         terminal.loadCustomOnly(net.minecraft.world.level.storage.TagValueInput.create(
                 net.minecraft.util.ProblemReporter.DISCARDING, test.getLevel().registryAccess(), legacy));
@@ -230,7 +236,7 @@ public final class TmuGameTests {
                 && submit(menu, player, 2, Packets.Action.OPEN_CATALOG, null, 0)
                 && !submit(menu, player, 3, Packets.Action.SET_CATALOG_ORDER, null, 255)
                 && submit(menu, player, 4, Packets.Action.SET_CATALOG_ORDER, null, 3)
-                && placed.openAccount(other).catalogOrder() == 0, "Catalog order was not private and validated");
+                && placed.openAccount(other).catalogOrder() == TmuMenu.DEFAULT_CATALOG_ORDER, "Catalog order was not private and validated");
         var world = TmuPlayerData.get(test.getLevel());
         var disk = world.save(new net.minecraft.nbt.CompoundTag());
         var reloaded = TmuPlayerData.load(disk);
@@ -264,7 +270,7 @@ public final class TmuGameTests {
         for (int sort = 0; sort < 3; sort++) {
             var low = Catalog.view(entries, "", sort, true, locale, entry -> names.get(entry.id()));
             var high = Catalog.view(entries, "", sort, false, locale, entry -> names.get(entry.id()));
-            check(low.get(0).id().equals(List.of(Tmu.id("emerald"), DIRT, FRAG).get(sort))
+            check(low.get(0).id().equals(List.of(Tmu.id("emerald"), DIRT, Tmu.id("emerald")).get(sort))
                     && low.get(0).equals(high.get(2)), "Catalog sort or direction incorrect");
         }
         var ties = List.of(new Packets.Entry(FRAG, 16, false), new Packets.Entry(DIRT, 16, false));
@@ -279,6 +285,7 @@ public final class TmuGameTests {
         var entity = machine(test);
         var player = nearbyPlayer(test, entity);
         var account = entity.openAccount(player);
+        account.setPaidDiscovery(false);
         var menu = (TmuMenu) entity.createMenu(11, player.getInventory(), player);
         account.deposit(new ItemStack(Items.DIRT));
         account.select(DIRT);
@@ -310,8 +317,8 @@ public final class TmuGameTests {
         var entries = List.of(gold, dirt, iron, apple);
         var names = java.util.Map.of(apple.id(), "Maçã", gold.id(), "Barra de ouro", dirt.id(), "Terra", iron.id(), "Barra de ferro");
         var locale = Locale.forLanguageTag("pt-BR");
-        var ascending = List.of(List.of(iron, apple, gold, dirt), List.of(apple, iron, dirt, gold), List.of(iron, apple, gold, dirt));
-        var descending = List.of(List.of(apple, iron, dirt, gold), List.of(iron, apple, gold, dirt), List.of(apple, iron, dirt, gold));
+        var ascending = List.of(List.of(iron, apple, gold, dirt), List.of(apple, iron, dirt, gold), List.of(apple, iron, dirt, gold));
+        var descending = List.of(List.of(apple, iron, dirt, gold), List.of(iron, apple, gold, dirt), List.of(iron, apple, gold, dirt));
         for (int sort = 0; sort < ascending.size(); sort++) {
             check(Catalog.view(entries, "", sort, true, locale, entry -> names.get(entry.id())).equals(ascending.get(sort)),
                     "Favorites lost priority or ordering in ascending mode");

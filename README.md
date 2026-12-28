@@ -1,10 +1,10 @@
 # Transmutação Universal
 
-Mod 1.21.11-neoforge-1.0.3 para **Minecraft Java 1.21.11**, **NeoForge 21.11.48** e **Java 21**. As versões Forge estão disponíveis para [1.19.2](https://github.com/PetrickFaria/TMU/releases/tag/v1.9.0), [1.21.11](https://github.com/PetrickFaria/TMU/releases/tag/v1.21.11-1.0.0) e [26.4.1](https://github.com/PetrickFaria/TMU/releases/tag/v26.4.1-1.1.0).
+Mod 1.21.11-neoforge-1.0.4 para **Minecraft Java 1.21.11**, **NeoForge 21.11.48** e **Java 21**. As versões Forge estão disponíveis para [1.19.2](https://github.com/PetrickFaria/TMU/releases/tag/v1.9.0), [1.21.11](https://github.com/PetrickFaria/TMU/releases/tag/v1.21.11-1.0.0) e [26.4.1](https://github.com/PetrickFaria/TMU/releases/tag/v26.4.1-1.1.0).
 
 ## Instalação e uso
 
-Coloque `tmu-1.21.11-neoforge-1.0.3.jar` em `mods/` no cliente e no servidor NeoForge. O ProjectE é opcional. Quando instalado no servidor, o TMU também usa o EMC de itens registrados que ainda precisam de uma referência.
+Coloque `tmu-1.21.11-neoforge-1.0.4.jar` em `mods/` no cliente e no servidor NeoForge. O ProjectE é opcional. Quando instalado no servidor, o TMU também usa o EMC de itens registrados que ainda precisam de uma referência.
 
 Monte o TMU com quatro blocos de obsidiana, duas barras de ouro, dois pós de redstone e um fragmento de ametista na seguinte configuração.
 
@@ -14,11 +14,11 @@ redstone   obsidiana   redstone
 obsidiana  obsidiana   obsidiana
 ```
 
-Clique com o botão direito no bloco. Insira uma pilha no slot esquerdo ou use Shift + clique no inventário ou na hotbar para descobrir o item e creditar seu valor. Clique no cartão central para abrir o catálogo. Clique no item desejado e confirme em **Selecionar**. Use **Voltar** para manter a escolha anterior. Clique com o botão direito no catálogo para favoritar ou desfavoritar um item. Seus favoritos aparecem primeiro em qualquer ordenação. Saldo, seleção, descobertas, favoritos, ordenação e as cinco saídas acompanham seu jogador em qualquer terminal, inclusive entre dimensões. Na tela principal, escolha 1, 5, 10, 25, 50 ou **Tudo**. A barra dourada completa um ciclo a cada 1.000 TMU e o número mostra seu saldo total. A produção preenche primeiro as pilhas compatíveis nas cinco saídas. Funis não movem itens diretamente para dentro ou para fora do TMU.
+Clique com o botão direito no bloco. Insira uma pilha no slot esquerdo ou use Shift + clique no inventário ou na hotbar para creditar o valor dos itens. Clique no cartão central para abrir o catálogo. Clique no item desejado e confirme em **Selecionar**. Use **Voltar** para manter a escolha anterior. Clique com o botão direito no catálogo para favoritar ou desfavoritar um item. Seus favoritos aparecem primeiro em qualquer ordenação. Saldo, seleção, descobertas, favoritos, ordenação e as cinco saídas acompanham seu jogador em qualquer terminal, inclusive entre dimensões. Na tela principal, escolha 1, 5, 10, 25, 50 ou **Tudo**. A barra dourada completa um ciclo a cada 1.000 TMU e o número mostra seu saldo total. A produção preenche primeiro as pilhas compatíveis nas cinco saídas. Funis não movem itens diretamente para dentro ou para fora do TMU.
 
-Na engrenagem do catálogo, escolha **Descoberta por Itens** ou **Desbloqueio por TMU**. No modo padrão, aparecem somente os itens liberados. No modo alternativo, os itens comercializáveis ainda bloqueados aparecem esmaecidos. Clicar em **Desbloquear** cobra o preço normal de uma unidade e entrega essa unidade nas saídas, com a marca de procedência. O botão exige saldo e espaço para a entrega. Depois do desbloqueio, use **Selecionar** para escolher o item para novas gerações.
+Na engrenagem do catálogo, escolha **Descoberta por Itens** ou **Desbloqueio por TMU**. Por padrão, o catálogo abre em **Desbloqueio por TMU**, com os itens comercializáveis ainda bloqueados esmaecidos. Em **Descoberta por Itens**, apenas os itens liberados aparecem. Clicar em **Desbloquear** cobra o preço normal de uma unidade e entrega essa unidade nas saídas, com a marca de procedência. O botão exige saldo e espaço para a entrega. Depois do desbloqueio, use **Selecionar** para escolher o item para novas gerações.
 
-Os dois modos compartilham o mesmo registro de itens liberados. Em **Desbloqueio por TMU**, depósitos creditam saldo e o item fica bloqueado até a confirmação no catálogo. Trocar de modo preserva a seleção, a ordem de descoberta e os favoritos. A preferência também é salva na conta por UUID do jogador.
+Os dois modos compartilham o mesmo registro de itens liberados. Em **Desbloqueio por TMU**, depósitos creditam saldo e o item fica bloqueado até a confirmação no catálogo. Trocar de modo preserva a seleção, a ordem de descoberta e os favoritos. As preferências explícitas de modo e ordenação são salvas na conta por UUID do jogador. A ordenação padrão, **Descoberta ↑**, mostra os favoritos desbloqueados primeiro, seguidos pelos demais desbloqueados, todos do mais recente ao mais antigo dentro de cada grupo. Os itens bloqueados vêm por último, em ordem alfabética. Navegue com a roda do mouse ou use a barra de rolagem do catálogo.
 
 A Fragmentita custa 50 TMU e aparece na aba criativa Transmutação Universal. Ela é um colecionável sem efeitos ou receita própria.
 

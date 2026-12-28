@@ -125,6 +125,7 @@ public final class TmuRecipeGameTests {
             var actual = terminal.getBlockPos();
             player.setPos(actual.getX() + .5, actual.getY(), actual.getZ() + .5);
             var account = terminal.openAccount(player);
+            account.setPaidDiscovery(false);
             var stack = new ItemStack(Items.PETRIFIED_OAK_SLAB);
             check(account.deposit(stack) && stack.isEmpty() && account.balance() == 155 * 16L,
                     "A normally registered recipe result could not be deposited");

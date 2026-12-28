@@ -7,6 +7,7 @@ import java.util.function.LongConsumer;
 import net.minecraft.core.NonNullList;
 import net.minecraft.nbt.CompoundTag;
 import com.mojang.serialization.Dynamic;
+import com.mojang.serialization.Codec;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -34,8 +35,8 @@ final class TmuAccount {
     private long reserved;
     private long revision;
     private Identifier selected;
-    private int catalogOrder;
-    private boolean paidDiscovery;
+    private Integer catalogOrder;
+    private Boolean paidDiscovery;
     private final LinkedHashSet<Identifier> discoveries = new LinkedHashSet<>();
     private final LinkedHashSet<Identifier> favorites = new LinkedHashSet<>();
     private final SimpleContainer output = new SimpleContainer(OUTPUTS) {
@@ -52,11 +53,11 @@ final class TmuAccount {
     long balance() { return balance; }
     long wholeBalance() { return Prices.wholeTmu(balance); }
     long revision() { return revision; }
-    int catalogOrder() { return catalogOrder; }
-    boolean paidDiscovery() { return paidDiscovery; }
+    int catalogOrder() { return catalogOrder == null ? TmuMenu.DEFAULT_CATALOG_ORDER : catalogOrder; }
+    boolean paidDiscovery() { return paidDiscovery == null || paidDiscovery; }
 
     void setPaidDiscovery(boolean enabled) {
-        if (paidDiscovery != enabled) {
+        if (paidDiscovery == null || paidDiscovery != enabled) {
             paidDiscovery = enabled;
             changed();
         }
@@ -64,7 +65,7 @@ final class TmuAccount {
 
     boolean setCatalogOrder(int order) {
         if (order < 0 || order >= 6) return false;
-        if (order != catalogOrder) {
+        if (catalogOrder == null || order != catalogOrder) {
             catalogOrder = order;
             changed();
         }
@@ -102,7 +103,7 @@ final class TmuAccount {
     }
     SimpleContainer output() { return output; }
     boolean hasContents() {
-        return balance != 0 || selected != null || catalogOrder != 0 || paidDiscovery
+        return balance != 0 || selected != null || catalogOrder != null || paidDiscovery != null
                 || !discoveries.isEmpty() || !output.isEmpty();
     }
 
@@ -119,6 +120,8 @@ final class TmuAccount {
         discoveries.addAll(previous.discoveries);
         favorites.addAll(previous.favorites);
         if (selected == null) selected = previous.selected;
+        if (catalogOrder == null) catalogOrder = previous.catalogOrder;
+        if (paidDiscovery == null) paidDiscovery = previous.paidDiscovery;
         for (int i = 0; i < OUTPUTS; i++) output.setItem(i, merged.getItem(i));
         settled(before);
         return true;
@@ -132,7 +135,7 @@ final class TmuAccount {
         if (!canDeposit(stack)) return false;
         long before = wholeBalance();
         balance += Prices.redemption(stack) * stack.getCount();
-        if (!paidDiscovery) discoveries.add(BuiltInRegistries.ITEM.getKey(stack.getItem()));
+        if (!paidDiscovery()) discoveries.add(BuiltInRegistries.ITEM.getKey(stack.getItem()));
         stack.setCount(0);
         settled(before);
         return true;
@@ -156,7 +159,7 @@ final class TmuAccount {
     private long availableBalance() { return balance - reserved; }
 
     boolean unlock(Identifier id, long expectedCost) {
-        if (!paidDiscovery || isUnlocked(id)) return false;
+        if (!paidDiscovery() || isUnlocked(id)) return false;
         long cost = Prices.unlockPrice(id);
         long before = wholeBalance();
         if (cost <= 0 || cost != expectedCost || purchase(id, cost, 1) != 1) return false;
@@ -236,8 +239,8 @@ final class TmuAccount {
 
     void save(ValueOutput tag) {
         tag.putLong("Balance", balance);
-        if (catalogOrder != 0) tag.putInt("CatalogOrder", catalogOrder);
-        if (paidDiscovery) tag.putBoolean("PaidDiscovery", true);
+        if (catalogOrder != null) tag.putInt("CatalogOrder", catalogOrder);
+        if (paidDiscovery != null) tag.putBoolean("PaidDiscovery", paidDiscovery);
         tag.store("Discoveries", Identifier.CODEC.listOf(), List.copyOf(discoveries));
         tag.store("Favorites", Identifier.CODEC.listOf(), List.copyOf(favorites));
         if (selected != null) tag.store("Selection", Identifier.CODEC, selected);
@@ -252,9 +255,9 @@ final class TmuAccount {
 
     void load(ValueInput tag) {
         balance = Math.max(0, tag.getLongOr("Balance", 0));
-        int order = tag.getIntOr("CatalogOrder", 0);
-        catalogOrder = order >= 0 && order < 6 ? order : 0;
-        paidDiscovery = tag.getBooleanOr("PaidDiscovery", false);
+        int order = tag.getIntOr("CatalogOrder", -1);
+        catalogOrder = order >= 0 && order < 6 ? order : null;
+        paidDiscovery = tag.read("PaidDiscovery", Codec.BOOL).orElse(null);
         discoveries.clear();
         favorites.clear();
         tag.listOrEmpty("Discoveries", Identifier.CODEC).forEach(discoveries::add);
